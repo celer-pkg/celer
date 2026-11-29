@@ -116,8 +116,14 @@ func (r *Repair) handleRemoteURL(ctx context.Context) error {
 
 		// Verify the download whenever a checksum is known, independently of
 		// whether it is going to be cached.
-		if r.sha256 != "" && !VerifyFileSHA256(downloaded, r.sha256) {
-			return fmt.Errorf("sha-256 mismatch for %s: expected %s", fileName, r.sha256)
+		if r.sha256 != "" {
+			localSha256, err := SHA256Sum(downloaded)
+			if err != nil {
+				return fmt.Errorf("failed to compute sha-256 for %s -> %w", fileName, err)
+			}
+			if localSha256 != r.sha256 {
+				return fmt.Errorf("sha-256 mismatch for %s: configured %s, downloaded %s", fileName, r.sha256, localSha256)
+			}
 		}
 
 		// Store into the shared download cache when that category is enabled.
