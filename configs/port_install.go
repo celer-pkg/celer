@@ -39,6 +39,18 @@ func ParseInstallPrefer(name string) (InstallPrefer, error) {
 
 // Install install a port and tell me where it was installed from.
 func (p *Port) Install(options InstallOptions) (fromWhere string, retErr error) {
+	// Dry-run only fetches what a source build needs, then stops before compiling.
+	if options.DryRun {
+		if p.Parent == "" {
+			visitedPorts = map[string]bool{}
+			clonedPorts = map[string]bool{}
+		}
+		if err := p.prepareForOffline(); err != nil {
+			return "", err
+		}
+		return "", nil
+	}
+
 	// Top-level install owns one staging dir for the whole dependency tree.
 	// Nested installs reuse options.StagingDir so deps aggregate in one place.
 	if p.Parent == "" {
@@ -339,7 +351,7 @@ func (p *Port) pkgCacheStoreSkipReason() (string, error) {
 	return "", nil
 }
 
-func (p Port) Clone() error {
+func (p Port) Clone(allSources bool) error {
 	// Skip if this port was already cloned in the current cloneAllRepos run.
 	key := p.visitedKey()
 	if clonedPorts[key] {
@@ -359,7 +371,7 @@ func (p Port) Clone() error {
 		// A dev/host dependency is built by every agent for itself: its artifact
 		// goes to the local devcache, never to the shared artifact pkgcache, so a
 		// pinned checksum cannot spare it the source.
-		if err := port.Clone(); err != nil {
+		if err := port.Clone(allSources); err != nil {
 			return err
 		}
 	}
@@ -378,9 +390,10 @@ func (p Port) Clone() error {
 		// restored from the artifact pkgcache during install (no source build needed).
 		// A nobuild dependency produces no artifact to restore, so its source
 		// must always be cloned for the dependent to consume.
+		// AllSources forces the clone even for checksum ports, for offline delivery.
 		noBuild := port.MatchedConfig.BuildSystem == "nobuild"
-		if port.Package.Checksum == "" || p.DevDep || p.HostDep || noBuild {
-			if err := port.Clone(); err != nil {
+		if allSources || port.Package.Checksum == "" || p.DevDep || p.HostDep || noBuild {
+			if err := port.Clone(allSources); err != nil {
 				return err
 			}
 		}
@@ -529,7 +542,7 @@ func (p *Port) installFromPackage(options InstallOptions) (bool, error) {
 		}
 
 		// It builds next, so the sources must exist by now.
-		if err := p.prepareSources(); err != nil {
+		if err := p.prepareSources(false); err != nil {
 			return false, err
 		}
 		if err := p.doInstallFromSource(); err != nil {
@@ -631,13 +644,13 @@ func (p *Port) installFromDevCache(options InstallOptions) (bool, error) {
 
 // prepareSources clones the sources of this port and its dependencies, then checks the
 // tools and warms the meta cache for the whole tree.
-func (p *Port) prepareSources() error {
-	if err := p.Clone(); err != nil {
+func (p *Port) prepareSources(cloneAll bool) error {
+	if err := p.Clone(cloneAll); err != nil {
 		return err
 	}
 
-	// Tools and the meta warm-up are whole-tree work: they belong to the port the user asked
-	// for, not to a dependency that happens to be built on the way.
+	// Tools and the meta warm-up are whole-tree work: they belong to the port the user
+	// asked for, not to a dependency that happens to be built on the way.
 	if p.Parent != "" {
 		return nil
 	}
@@ -647,10 +660,23 @@ func (p *Port) prepareSources() error {
 	return p.preWarmMetaCache()
 }
 
+// prepareForOffline downloads everything a source build needs, without compiling:
+// all port sources (including checksum-pinned ones), build tools, the Python build
+// environment and the platform toolchain/rootfs. It backs `celer deploy --dryrun`.
+func (p *Port) prepareForOffline() error {
+	if err := p.prepareSources(true); err != nil {
+		return err
+	}
+	if err := p.ctx.Platform().Setup(); err != nil {
+		return err
+	}
+	return nil
+}
+
 func (p *Port) installFromSource(options InstallOptions) error {
 	// Only a source build needs the repos, so they are cloned here: the restore paths above
 	// never touch the sources.
-	if err := p.prepareSources(); err != nil {
+	if err := p.prepareSources(false); err != nil {
 		return err
 	}
 

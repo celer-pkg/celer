@@ -162,10 +162,11 @@ func (p Project) GetPythonConfig() context.PythonConfig {
 	return nil
 }
 
-func (p Project) deploy(force bool) error {
+func (p Project) deploy(force, dryRun bool) error {
 	options := InstallOptions{
 		Force:     force,
 		Recursive: true,
+		DryRun:    dryRun,
 	}
 
 	// Collect a single deploy-wide report that includes all project ports.

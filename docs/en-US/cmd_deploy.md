@@ -36,6 +36,7 @@ celer deploy [flags]
 | --strip    | -     | boolean | false         | After deploy, run the same runtime strip as [`celer strip`](./cmd_strip.md) |
 | --export-dag | -   | string  | empty string  | Export the build DAG of the current project as JSON to `<file>` instead of deploying |
 | --apply-dag | -    | string  | empty string  | Collect the nodes of a schedule exported by `--export-dag` from pkgcache instead of deploying the project's ports; a node that is missing fails the run |
+| --dryrun   | -     | boolean | false         | Download all sources and build tools without compiling, for offline delivery |
 
 ## Common Examples
 
@@ -63,11 +64,15 @@ celer deploy --apply-dag=dag.json
 
 # ... and also write the reproducibility bundle (config and pins, not the artifacts)
 celer deploy --apply-dag=dag.json --snapshot=snapshots/2026-02-21
+
+# Fetch everything a source build needs, without compiling (for offline delivery)
+celer deploy --dryrun
 ```
 
 ## Notes
 
 - `--strip` runs the same logic as [`celer strip`](./cmd_strip.md) after a successful deploy, writing `workspace/stripped/...` (does not modify `installed/`).
+- `--dryrun` downloads all project sources (including checksum-pinned ports), build tools, the Python build environment and the platform toolchain/rootfs, then stops before compiling. It cannot be combined with `--strip`, `--snapshot`, `--export-dag` or `--apply-dag`.
 - Make sure platform and project are configured before running deploy.
 - Export is skipped if deployment fails.
 - When deployment succeeds, you can use `toolchain_file.cmake` in CMake with `-DCMAKE_TOOLCHAIN_FILE=...`.

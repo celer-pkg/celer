@@ -27,6 +27,7 @@ type DeployCmd struct {
 	strip        bool
 	exportDag    string
 	applyDag     string
+	dryRun       bool
 
 	dagInfo *dag.DagInfo
 }
@@ -51,7 +52,8 @@ Examples:
   celer deploy --snapshot=${filepath}      # Initialize with conf repo
   celer deploy --strip                     # Strip installed binaries and libraries
   celer deploy --export-dag=dag.json       # Export the build DAG instead of deploying
-  celer deploy --apply-dag=dag.json        # Collect the nodes of that DAG from pkgcache`,
+  celer deploy --apply-dag=dag.json        # Collect the nodes of that DAG from pkgcache
+  celer deploy --dryrun                    # Fetch sources and build tools only, no compile`,
 		Args: d.validateArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			// A schedule is read before celer is initialized.
@@ -116,9 +118,14 @@ Examples:
 					return dag.Export(d.Celer, roots, d.Force, d.exportDag)
 				}
 
-				if err := d.Celer.Deploy(d.Force, d.strip); err != nil {
+				if err := d.Celer.Deploy(d.Force, d.strip, d.dryRun); err != nil {
 					return logger.PrintError(err, "failed to deploy celer.")
 				}
+			}
+
+			if d.dryRun {
+				logger.PrintSuccess("%s is prepared for offline build.", projectName)
+				return nil
 			}
 
 			// Export snapshot if requested.
@@ -140,6 +147,7 @@ Examples:
 	flags.BoolVarP(&d.strip, "strip", "", false, "Build runtime stripped tree under workspace/stripped (same as celer strip).")
 	flags.StringVar(&d.exportDag, "export-dag", "", "Export the build DAG of the project as JSON to <file>.")
 	flags.StringVar(&d.applyDag, "apply-dag", "", "Install the nodes of a build DAG exported by --export-dag.")
+	flags.BoolVar(&d.dryRun, "dryrun", false, "Download all sources and build tools without compiling, for offline delivery.")
 
 	// Silence cobra's error and usage output to avoid duplicate messages.
 	command.SilenceErrors = true
@@ -149,6 +157,8 @@ Examples:
 
 func (d *DeployCmd) action() string {
 	switch {
+	case d.dryRun:
+		return "prepare offline"
 	case d.dagInfo != nil:
 		return "apply dag"
 	case d.exportDag != "":
@@ -252,6 +262,19 @@ func (d *DeployCmd) validateArgs(cmd *cobra.Command, args []string) error {
 
 	if d.applyDag != "" && d.Force {
 		return fmt.Errorf("--apply-dag installs the schedule as it is, so it cannot be combined with --force")
+	}
+
+	if d.dryRun {
+		switch {
+		case d.strip:
+			return fmt.Errorf("--dryrun cannot be combined with --strip")
+		case d.SnapshotPath != "":
+			return fmt.Errorf("--dryrun cannot be combined with --snapshot")
+		case d.exportDag != "":
+			return fmt.Errorf("--dryrun cannot be combined with --export-dag")
+		case d.applyDag != "":
+			return fmt.Errorf("--dryrun cannot be combined with --apply-dag")
+		}
 	}
 
 	return nil
@@ -374,7 +397,7 @@ func (d *DeployCmd) resolveAllRefs() error {
 
 func (d *DeployCmd) Completion(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
 	var suggestions []string
-	for _, flag := range []string{"--snapshot", "--force", "-f", "--strip", "--export-dag", "--apply-dag"} {
+	for _, flag := range []string{"--snapshot", "--force", "-f", "--strip", "--export-dag", "--apply-dag", "--dryrun"} {
 		if strings.HasPrefix(flag, toComplete) {
 			suggestions = append(suggestions, flag)
 		}
