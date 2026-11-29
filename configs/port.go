@@ -35,6 +35,7 @@ type InstallOptions struct {
 	Prefer      InstallPrefer
 	StagingDir  string
 	CleanSource bool
+	DryRun      bool
 }
 
 type RemoveOptions struct {

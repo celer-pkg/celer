@@ -30,6 +30,7 @@ celer deploy [flags]
 | --strip    | -    | 布尔   | false   | 部署成功后执行与 `celer strip` 相同的运行时剥离（见 [strip](./cmd_strip.md)） |
 | --export-dag | -  | 字符串 | 空字符串 | 不执行部署，改为把当前项目的构建 DAG 以 JSON 写到 `<file>` |
 | --apply-dag | -   | 字符串 | 空字符串 | 不部署项目端口，改为按 `--export-dag` 导出的调度汇总：全部从 pkgcache 取，缺一个即失败 |
+| --dryrun   | -    | 布尔   | false   | 只下载当前项目的所有源码和构建工具，不进入编译（用于离线交付） |
 
 ## 常用示例
 
@@ -57,6 +58,9 @@ celer deploy --apply-dag=dag.json
 
 # 附带导出可复现包（配置与 pin，不含编译产物）
 celer deploy --apply-dag=dag.json --snapshot=snapshots/2026-02-21
+
+# 只拉取一次编译所需的全部内容，不进入编译（用于离线交付）
+celer deploy --dryrun
 ```
 
 ## 说明
@@ -64,6 +68,7 @@ celer deploy --apply-dag=dag.json --snapshot=snapshots/2026-02-21
 - 运行前请先完成平台与项目配置。
 - 如果部署失败，不会执行导出。
 - `--strip` 与独立命令 [`celer strip`](./cmd_strip.md) 共用同一套逻辑，结果写到 `workspace/stripped/`，不修改 `installed/`。
+- `--dryrun` 会下载当前项目的全部源码（包括带 checksum 的 port）、构建工具、Python 构建环境以及平台工具链/rootfs，然后停止，不进入编译。不能与 `--strip`、`--snapshot`、`--export-dag`、`--apply-dag` 同时使用。
 - 部署成功后可在 CMake 中通过 `-DCMAKE_TOOLCHAIN_FILE=...` 使用 `toolchain_file.cmake`。
 
 ## 预解析 Ref 机制

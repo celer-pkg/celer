@@ -108,6 +108,40 @@ func TestDeployCmd_ArgsValidation(t *testing.T) {
 	}
 }
 
+func TestDeployCmd_DryRunValidation(t *testing.T) {
+	tests := []struct {
+		name      string
+		flags     map[string]string
+		expectErr bool
+	}{
+		{name: "dryrun_alone", flags: map[string]string{"dryrun": "true"}},
+		{name: "dryrun_with_strip", flags: map[string]string{"dryrun": "true", "strip": "true"}, expectErr: true},
+		{name: "dryrun_with_snapshot", flags: map[string]string{"dryrun": "true", "snapshot": "snap"}, expectErr: true},
+		{name: "dryrun_with_export_dag", flags: map[string]string{"dryrun": "true", "export-dag": "dag.json"}, expectErr: true},
+		{name: "dryrun_with_apply_dag", flags: map[string]string{"dryrun": "true", "apply-dag": "dag.json"}, expectErr: true},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			deploy := &deployCmd{}
+			cmd := deploy.Command(configs.NewCeler())
+			for key, value := range test.flags {
+				if err := cmd.Flags().Set(key, value); err != nil {
+					t.Fatalf("failed to set --%s: %v", key, err)
+				}
+			}
+
+			err := cmd.Args(cmd, nil)
+			if test.expectErr && err == nil {
+				t.Fatal("expected validation error")
+			}
+			if !test.expectErr && err != nil {
+				t.Fatalf("unexpected validation error: %v", err)
+			}
+		})
+	}
+}
+
 func TestDeployCmd_Completion(t *testing.T) {
 	dirs.RemoveAllForTest()
 
@@ -133,6 +167,11 @@ func TestDeployCmd_Completion(t *testing.T) {
 			name:       "complete_snapshot_flag",
 			toComplete: "--sna",
 			expected:   []string{"--snapshot"},
+		},
+		{
+			name:       "complete_dryrun_flag",
+			toComplete: "--dry",
+			expected:   []string{"--dryrun"},
 		},
 	}
 

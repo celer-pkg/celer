@@ -338,12 +338,12 @@ func (c *Celer) InitWithPlatform(platform string, opts InitOption) error {
 	return nil
 }
 
-func (c *Celer) Deploy(force, strip bool) error {
-	if err := c.project.deploy(force); err != nil {
+func (c *Celer) Deploy(force, strip, dryRun bool) error {
+	if err := c.project.deploy(force, dryRun); err != nil {
 		return fmt.Errorf("failed to deploy -> %w", err)
 	}
 
-	if strip {
+	if strip && !dryRun {
 		if err := c.Strip(); err != nil {
 			return fmt.Errorf("failed to strip deployed binaries -> %w", err)
 		}

@@ -427,7 +427,7 @@ func TestClean(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	check(t, celer.Deploy(true, false))
+	check(t, celer.Deploy(true, false, false))
 
 	buildDir := func(nameVersion string, dev bool) string {
 		if dev {
@@ -485,7 +485,7 @@ func TestClean(t *testing.T) {
 		if err := os.RemoveAll(dirs.PackagesDir); err != nil {
 			t.Fatal(err)
 		}
-		if err := celer.Deploy(true, false); err != nil {
+		if err := celer.Deploy(true, false, false); err != nil {
 			t.Fatal(err)
 		}
 
