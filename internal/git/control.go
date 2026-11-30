@@ -26,8 +26,11 @@ func UpdateSubmodules(title, repoDir string) error {
 		return nil
 	}
 
-	command := "git submodule update --init --recursive"
-	executor := cmd.NewExecutor(title, command)
+	commands := []string{
+		"git submodule sync --recursive",          // sync repo url from .gitmodules to .git/config
+		"git submodule update --init --recursive", // clone all submodule repo
+	}
+	executor := cmd.NewExecutor(title, strings.Join(commands, " && "))
 	executor.SetWorkDir(repoDir)
 	if output, err := executor.ExecuteOutputLive(); err != nil {
 		return fmt.Errorf("failed to update submodules: %s -> %w", output, err)
