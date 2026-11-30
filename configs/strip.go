@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 
 	"github.com/celer-pkg/celer/internal/cmd"
@@ -24,14 +25,15 @@ var stripSkipSuffixes = []string{
 }
 
 // Path segments that mark whole trees as non-runtime (matched case-insensitively).
-var stripSkipDirNames = map[string]struct{}{
-	"include":   {},
-	"cmake":     {},
-	"pkgconfig": {},
-	"man":       {},
-	"doc":       {},
-	"info":      {},
-	"aclocal":   {},
+var stripSkipFolders = []string{
+	"include",
+	"cmake",
+	"pkgconfig",
+	"man",
+	"doc",
+	"info",
+	"aclocal",
+	"host",
 }
 
 // Strip builds a runtime-oriented tree under workspace/stripped/<libraryFolder>/.
@@ -156,7 +158,7 @@ func printStripLog(op, relPath string) {
 
 func shouldSkipStripDir(relPath string) bool {
 	for part := range strings.SplitSeq(filepath.ToSlash(relPath), "/") {
-		if _, ok := stripSkipDirNames[strings.ToLower(part)]; ok {
+		if slices.Contains(stripSkipFolders, strings.ToLower(part)) {
 			return true
 		}
 	}
