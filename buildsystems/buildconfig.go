@@ -10,7 +10,6 @@ import (
 
 	"github.com/celer-pkg/celer/configs/toolchains"
 	"github.com/celer-pkg/celer/context"
-	"github.com/celer-pkg/celer/generator"
 	pkgcmake "github.com/celer-pkg/celer/internal/cmake"
 	"github.com/celer-pkg/celer/internal/cmd"
 	"github.com/celer-pkg/celer/internal/dirs"
@@ -533,7 +532,7 @@ func (b BuildConfig) Clone(repoUrl, repoRef, archiveName string, depth int) (err
 	cmakeConfigPath := filepath.Join(filepath.Dir(b.PortConfig.PortFile), "cmake_config.toml")
 	if cmakeConfigPath != "" && fileio.PathExists(cmakeConfigPath) && b.buildSystem.Name() == "prebuilt" {
 		systemName := b.Ctx.Platform().GetToolchain().GetSystemName()
-		cmakeConfig, err := generator.ReadCMakeConfig(cmakeConfigPath, systemName)
+		cmakeConfig, err := pkgcmake.ReadCMakeConfig(cmakeConfigPath, systemName)
 		if err != nil {
 			return err
 		}
@@ -816,14 +815,14 @@ func (b *BuildConfig) generateCMakeConfig() error {
 	}
 
 	systemName := b.Ctx.Platform().GetToolchain().GetSystemName()
-	cmakeConfig, err := generator.ReadCMakeConfig(cmakeConfigPath, systemName)
+	cmakeConfig, err := pkgcmake.ReadCMakeConfig(cmakeConfigPath, systemName)
 	if err != nil {
 		return err
 	}
 
 	// If no filenames specified and no components, auto-detect from PackageDir.
 	if len(cmakeConfig.Filenames) == 0 && len(cmakeConfig.Components) == 0 {
-		if autoConfig := generator.AutoDetectConfig(b.PortConfig.PackageDir); autoConfig != nil {
+		if autoConfig := pkgcmake.AutoDetectConfig(b.PortConfig.PackageDir); autoConfig != nil {
 			cmakeConfig.Filenames = autoConfig.Filenames
 		}
 	}
