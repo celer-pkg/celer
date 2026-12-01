@@ -450,9 +450,18 @@ func (c *Celer) CreatePort(nameVersion string) error {
 	return nil
 }
 
-func (c *Celer) CloneConf(url, branch string, force bool) error {
+func (c *Celer) CloneConf(url, ref string, force bool) error {
 	if err := buildtools.CheckTools(c, "git"); err != nil {
 		return err
+	}
+
+	// Empty --url fallback to local conf repo's url.
+	url = strings.TrimSpace(url)
+	if url == "" {
+		url = c.ConfRepoUrl()
+	}
+	if url == "" {
+		return fmt.Errorf("conf repo url is empty -> run 'celer init --url=<conf repo>'")
 	}
 
 	confDir := filepath.Join(dirs.WorkspaceDir, "conf")
@@ -465,12 +474,12 @@ func (c *Celer) CloneConf(url, branch string, force bool) error {
 			return fmt.Errorf("conf repo has local modifications, update is skipped ... 🚩 you can try with --force/-f 🚩")
 		}
 
-		if err := git.UpdateRepo("conf repo", confDir, c.Main.ConfUrl, branch, force); err != nil {
+		if err := git.UpdateRepo("conf repo", confDir, url, ref, force); err != nil {
 			return fmt.Errorf("update conf repo -> %w", err)
 		}
 	} else {
 		// Clone conf repo.
-		if err := git.NewClone(url, branch, confDir).
+		if err := git.NewClone(url, ref, confDir).
 			IgnoreSubmodule(true).
 			Clone("[clone conf repo]", "conf repo"); err != nil {
 			return fmt.Errorf("clone conf repo -> %w", err)

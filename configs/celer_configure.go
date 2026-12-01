@@ -66,6 +66,11 @@ func (c *Celer) readOrCreate() error {
 		if c.Main.BuildType == "" {
 			c.Main.BuildType = "release"
 		}
+
+		// Restore conf url from git repo.
+		if strings.TrimSpace(c.Main.ConfUrl) == "" {
+			c.Main.ConfUrl = c.ConfRepoUrl()
+		}
 	}
 
 	return nil
@@ -83,6 +88,20 @@ func (c *Celer) save() error {
 	}
 
 	return nil
+}
+
+func (c *Celer) SetConfUrl(url string) error {
+	url = strings.TrimSpace(url)
+	if url == "" {
+		return fmt.Errorf("conf repo url is empty")
+	}
+
+	if err := c.readOrCreate(); err != nil {
+		return err
+	}
+
+	c.Main.ConfUrl = url
+	return c.save()
 }
 
 func (c *Celer) SetBuildType(buildtype string) error {
