@@ -516,22 +516,8 @@ func (p *Port) installFromPackage(options InstallOptions) (bool, error) {
 	// Remove outdated package.
 	localMeta := string(metaBytes)
 	if localMeta != newMeta {
-		logger.Printf(logger.Warning, "\n================ The outdated package of %s will be removed now. ================\n", p.NameVersion())
-
-		// Backup current installed meta file if it exists.
-		if fileio.PathExists(p.metaFile) {
-			metaFileBackup := filepath.Join(dirs.InstalledDir, "infos", "metas", "outdated", filepath.Base(p.metaFile))
-			if err := fileio.MkdirAll(filepath.Dir(metaFileBackup), os.ModePerm); err != nil {
-				return false, fmt.Errorf("failed to mkdir %s", filepath.Dir(metaFileBackup))
-			}
-			if err := fileio.CopyFile(p.metaFile, metaFileBackup); err != nil {
-				return false, fmt.Errorf("failed to backup meta file -> %w", err)
-			}
-		} else {
-			logger.Printf(logger.Warning, "installed meta file not found, skip backup: %s\n", p.metaFile)
-		}
-
 		// Remove outdated package and install from source again.
+		logger.Printf(logger.Warning, "\n================ The outdated package of %s will be removed now. ================\n", p.NameVersion())
 		remoteOptions := RemoveOptions{
 			Purge:      true,
 			Recursive:  false,

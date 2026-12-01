@@ -13,7 +13,6 @@ import (
 	"github.com/celer-pkg/celer/internal/errors"
 	"github.com/celer-pkg/celer/internal/expr"
 	"github.com/celer-pkg/celer/internal/fileio"
-	"github.com/celer-pkg/celer/internal/git"
 	"github.com/celer-pkg/celer/internal/logger"
 
 	"github.com/BurntSushi/toml"
@@ -237,14 +236,14 @@ func (p Port) Installed() (bool, error) {
 			BuildCache: true,
 		}
 
-		// Show git diff meta between installed and newly computed.
-		if err := git.PrintDiff([]byte(targetMeta), []byte(lastMeta)); err != nil {
-			logger.PrintWarning("failed to diff the build meta of %s -> %s", p.NameVersion(), err)
-		}
-
 		if err := p.Remove(options); err != nil {
 			return false, fmt.Errorf("failed to remove installed package -> %w", err)
 		}
+
+		// Generate mismatch log file and print into console also.
+		p.reportMismatch(p.NameVersion()+" installed meta mismatch",
+			"Cached meta differs from this workspace computes:",
+			p.meta2hash(lastMeta), p.meta2hash(targetMeta), []byte(lastMeta), []byte(targetMeta))
 		return false, nil
 	}
 

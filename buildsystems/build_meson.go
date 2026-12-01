@@ -190,10 +190,9 @@ func (m meson) Configure(options []string) error {
 	}
 
 	// Execute configure.
-	logPath := m.getLogPath("configure")
 	title := fmt.Sprintf("[configure %s]", m.PortConfig.nameVersion())
 	executor := cmd.NewExecutor(title, command)
-	executor.SetLogPath(logPath)
+	executor.SetLogPath(m.GetLogPath("configure"))
 	executor.SetWorkDir(m.PortConfig.SrcDir)
 	if err := executor.Execute(); err != nil {
 		return err
@@ -207,10 +206,9 @@ func (m meson) Build(options []string) error {
 	command := fmt.Sprintf("meson compile -C %s -j %d", m.PortConfig.BuildDir, m.PortConfig.Jobs)
 
 	// Execute build.
-	logPath := m.getLogPath("build")
 	title := fmt.Sprintf("[build %s]", m.PortConfig.nameVersion())
 	executor := cmd.NewExecutor(title, command)
-	executor.SetLogPath(logPath)
+	executor.SetLogPath(m.GetLogPath("build"))
 	executor.SetWorkDir(m.PortConfig.BuildDir)
 	if err := executor.Execute(); err != nil {
 		return err
@@ -224,10 +222,9 @@ func (m meson) Install(options []string) error {
 	command := fmt.Sprintf("meson install -C %s", m.PortConfig.BuildDir)
 
 	// Execute install.
-	logPath := m.getLogPath("install")
 	title := fmt.Sprintf("[install %s]", m.PortConfig.nameVersion())
 	executor := cmd.NewExecutor(title, command)
-	executor.SetLogPath(logPath)
+	executor.SetLogPath(m.GetLogPath("install"))
 	if err := executor.Execute(); err != nil {
 		return err
 	}

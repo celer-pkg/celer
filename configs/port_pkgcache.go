@@ -111,14 +111,44 @@ func (p Port) explainCacheMiss(cache pkgcache.AritifactCache, buildhash string) 
 		return
 	}
 
-	diff, err := git.SprintDiff(cachedMeta, []byte(localMeta))
-	if err != nil {
-		logger.PrintWarning("failed to diff the build meta of '%s' -> %s", p.NameVersion(), err)
-	} else if diff != "" {
-		text := fmt.Sprintf("No cached artifact matches, compared with the newest cached, it'll build from source:\n%s"+
-			"\nNote: '-' is the meta that cached, '+' is what this workspace computes.", diff)
-		logger.PrintWarning("%s", text)
+	p.reportMismatch(p.NameVersion()+" cache mismatch",
+		"No cached artifact matches, compared with the newest cached, it'll build from source:",
+		cachedHash, buildhash, cachedMeta, []byte(localMeta))
+}
+
+// reportMismatch prints the meta diff between the cached/installed meta and the
+// one computed from this workspace.
+func (p Port) reportMismatch(title, headline, cachedHash, workspaceHash string, left, right []byte) {
+	diff, diffErr := git.SprintDiff(left, right)
+	if diffErr != nil {
+		logger.PrintWarning("failed to diff the build meta of '%s' -> %s", p.NameVersion(), diffErr)
+		return
 	}
+	if diff == "" {
+		return
+	}
+
+	logPath := p.MatchedConfig.GetLogPath("mismatch")
+	plain, plainErr := git.SprintDiffPlain(left, right)
+	if plainErr != nil {
+		logger.PrintWarning("failed to write mismatch log '%s' -> %s", logPath, plainErr)
+		return
+	}
+
+	if err := os.MkdirAll(filepath.Dir(logPath), os.ModePerm); err != nil {
+		logger.PrintWarning("failed to mkdir log '%s' -> %s", logPath, err)
+		return
+	}
+
+	mismatchText := func(headline, diff string) string {
+		return fmt.Sprintf("%s\n%s\nNote: '-' is the meta that cached, '+' is what this workspace computes.",
+			headline, diff)
+	}
+
+	content := fmt.Sprintf("# %s\n# cached build hash:    %s\n# workspace build hash: %s\n\n%s\n",
+		title, cachedHash, workspaceHash, mismatchText(headline, plain))
+	plainErr = os.WriteFile(logPath, []byte(content), 0o644)
+	logger.PrintWarning("%s\nDetails: %s", mismatchText(headline, diff), logPath)
 }
 
 // BuildMeta returns the text the build hash is computed from.

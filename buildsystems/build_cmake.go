@@ -303,11 +303,10 @@ func (c cmake) Configure(options []string) error {
 	args = append(args, options...)
 
 	// Execute configure.
-	logPath := c.getLogPath("configure")
 	title := fmt.Sprintf("[configure %s]", c.PortConfig.nameVersion())
 	executor := cmd.NewExecutor(title, "cmake", args...)
 	executor.SetWorkDir(c.PortConfig.BuildDir)
-	executor.SetLogPath(logPath)
+	executor.SetLogPath(c.GetLogPath("configure"))
 	if err := executor.Execute(); err != nil {
 		return err
 	}
@@ -333,11 +332,10 @@ func (c cmake) Build(options []string) error {
 	args = append(args, "--parallel", strconv.Itoa(c.PortConfig.Jobs))
 
 	// Execute build.
-	logPath := c.getLogPath("build")
 	title := fmt.Sprintf("[build %s@%s]", c.PortConfig.LibName, c.PortConfig.LibVersion)
 	executor := cmd.NewExecutor(title, "cmake", args...)
 	executor.SetWorkDir(c.PortConfig.BuildDir)
-	executor.SetLogPath(logPath)
+	executor.SetLogPath(c.GetLogPath("build"))
 	if err := executor.Execute(); err != nil {
 		return err
 	}
@@ -362,11 +360,10 @@ func (c cmake) Install(options []string) error {
 	args = append(args, options...)
 
 	// Execute install.
-	logPath := c.getLogPath("install")
 	title := fmt.Sprintf("[install %s@%s]", c.PortConfig.LibName, c.PortConfig.LibVersion)
 	executor := cmd.NewExecutor(title, "cmake", args...)
 	executor.SetWorkDir(c.PortConfig.BuildDir)
-	executor.SetLogPath(logPath)
+	executor.SetLogPath(c.GetLogPath("install"))
 	if err := executor.Execute(); err != nil {
 		return err
 	}

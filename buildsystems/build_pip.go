@@ -167,7 +167,7 @@ func (p pip) runPip(logSuffix, pythonExe string, args []string) error {
 
 	executor := cmd.NewExecutor(fmt.Sprintf("[pip %s %s]", p.PortConfig.nameVersion(), logSuffix), command, commandArgs...)
 	executor.SetWorkDir(p.PortConfig.BuildDir)
-	executor.SetLogPath(p.getLogPath(logSuffix))
+	executor.SetLogPath(p.GetLogPath(logSuffix))
 	if emulated {
 		if rootfs := p.Ctx.Platform().GetRootFS(); rootfs != nil {
 			executor.SetEnv("QEMU_LD_PREFIX", rootfs.GetAbsDir())

@@ -76,7 +76,7 @@ func (c custom) Configure(options []string) error {
 		scripts = c.expandVariables(scripts)
 		title := fmt.Sprintf("[configure %s]", c.PortConfig.nameVersion())
 		executor := cmd.NewExecutor(title, scripts)
-		executor.SetLogPath(c.getLogPath("configure"))
+		executor.SetLogPath(c.GetLogPath("configure"))
 		executor.SetWorkDir(expr.If(c.BuildInSource, c.PortConfig.SrcDir, c.PortConfig.BuildDir))
 		if err := executor.Execute(); err != nil {
 			return err
@@ -108,7 +108,7 @@ func (c custom) Build(options []string) error {
 		scripts = c.expandVariables(scripts)
 		title := fmt.Sprintf("[build %s]", c.PortConfig.nameVersion())
 		executor := cmd.NewExecutor(title, scripts)
-		executor.SetLogPath(c.getLogPath("build"))
+		executor.SetLogPath(c.GetLogPath("build"))
 		executor.SetWorkDir(expr.If(c.BuildInSource, c.PortConfig.SrcDir, c.PortConfig.BuildDir))
 		if err := executor.Execute(); err != nil {
 			return err
@@ -140,7 +140,7 @@ func (c custom) Install(options []string) error {
 		scripts = c.expandVariables(scripts)
 		title := fmt.Sprintf("[install %s]", c.PortConfig.nameVersion())
 		executor := cmd.NewExecutor(title, scripts)
-		executor.SetLogPath(c.getLogPath("install"))
+		executor.SetLogPath(c.GetLogPath("install"))
 		executor.SetWorkDir(expr.If(c.BuildInSource, c.PortConfig.SrcDir, c.PortConfig.BuildDir))
 		if err := executor.Execute(); err != nil {
 			return err

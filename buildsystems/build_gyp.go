@@ -62,10 +62,9 @@ func (g gyp) Build(options []string) error {
 	joinedOptions := strings.Join(g.Options, " ")
 
 	// Execute build.
-	logPath := g.getLogPath("build")
 	title := fmt.Sprintf("[build %s@%s]", g.PortConfig.LibName, g.PortConfig.LibVersion)
 	executor := cmd.NewExecutor(title, "./build.sh "+joinedOptions)
-	executor.SetLogPath(logPath)
+	executor.SetLogPath(g.GetLogPath("build"))
 	executor.SetWorkDir(g.PortConfig.SrcDir)
 	if err := executor.Execute(); err != nil {
 		return err
