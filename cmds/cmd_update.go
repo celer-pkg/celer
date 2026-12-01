@@ -143,7 +143,20 @@ func (u *UpdateCmd) doUpdate(args []string) error {
 
 func (u *UpdateCmd) UpdateConfRepo() error {
 	repoDir := filepath.Join(dirs.WorkspaceDir, "conf")
-	return git.UpdateRepo("conf repo", repoDir, u.Celer.Main.ConfUrl, "", u.Force)
+
+	// Fallback to the clone's origin when conf_url is missing, and write it back so
+	// the setting is not lost again on the next command.
+	url := u.Celer.ConfRepoUrl()
+	if url == "" {
+		return fmt.Errorf("conf repo url is missing -> set it with 'celer init --url=<conf repo>'")
+	}
+	if url != strings.TrimSpace(u.Celer.Main.ConfUrl) {
+		if err := u.Celer.SetConfUrl(url); err != nil {
+			return err
+		}
+	}
+
+	return git.UpdateRepo("conf repo", repoDir, url, "", u.Force)
 }
 
 func (u *UpdateCmd) UpdatePortsRepo() error {
