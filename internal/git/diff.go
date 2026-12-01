@@ -18,29 +18,48 @@ const (
 
 // SprintDiff report the changed and context lines of a `git diff -U3` between two texts.
 func SprintDiff(left, right []byte) (string, error) {
-	tmpDir, err := dirs.NewTmpFilesDir()
+	lines, err := diffLines(left, right)
 	if err != nil {
 		return "", err
+	}
+	return formatDiff(lines, true), nil
+}
+
+// SprintDiffPlain is like SprintDiff but without ANSI styling, suitable for
+// writing to log files.
+func SprintDiffPlain(left, right []byte) (string, error) {
+	lines, err := diffLines(left, right)
+	if err != nil {
+		return "", err
+	}
+	return formatDiff(lines, false), nil
+}
+
+// diffLines returns the changed and context lines of a `git diff -U3` between two texts.
+func diffLines(left, right []byte) ([]string, error) {
+	tmpDir, err := dirs.NewTmpFilesDir()
+	if err != nil {
+		return nil, err
 	}
 	defer os.RemoveAll(tmpDir)
 
 	leftPath := filepath.Join(tmpDir, "left")
 	rightPath := filepath.Join(tmpDir, "right")
 	if err := os.WriteFile(leftPath, left, os.ModePerm); err != nil {
-		return "", fmt.Errorf("failed to write %s -> %w", leftPath, err)
+		return nil, fmt.Errorf("failed to write %s -> %w", leftPath, err)
 	}
 	if err := os.WriteFile(rightPath, right, os.ModePerm); err != nil {
-		return "", fmt.Errorf("failed to write %s -> %w", rightPath, err)
+		return nil, fmt.Errorf("failed to write %s -> %w", rightPath, err)
 	}
 
-	// --no-index compares two plain files, so this works outside any repository and
-	// never touches one. git exits with 1 when the files differ, which is exactly the
-	// case here: Output() still returns the diff it wrote.
+	// --no-index compares two plain files, so this works outside any repository and never touches one.
+	// git exits with 1 when the files differ, which is exactly the case here:
+	// Output() still returns the diff it wrote.
 	output, err := exec.Command("git", "diff", "--no-index", "--no-color",
 		"--no-ext-diff", "--unified=3", "--", leftPath, rightPath).Output()
 	// Only a real failure is an error, not the "they differ" exit code.
 	if exitErr, ok := err.(*exec.ExitError); err != nil && (!ok || exitErr.ExitCode() != 1) {
-		return "", err
+		return nil, err
 	}
 
 	var (
@@ -55,13 +74,7 @@ func SprintDiff(left, right []byte) (string, error) {
 			lines = append(lines, line)
 		}
 	}
-
-	diffTxt := strings.Join(lines, "\n")
-	if diffTxt == "" {
-		return "", nil
-	}
-
-	return formatDiff(diffTxt), nil
+	return lines, nil
 }
 
 // PrintDiff print the changed and context lines of a `git diff -U3` between two texts.
@@ -82,12 +95,12 @@ func PrintDiff(left, right []byte) error {
 
 // formatDiff renders a diff the way a build log is read: '+' green, '-' red,
 // context muted, and capped so a large diff cannot bury the rest of the log.
-func formatDiff(diff string) string {
-	if diff == "" {
+// With styled=false the same lines are rendered without ANSI codes.
+func formatDiff(lines []string, styled bool) string {
+	if len(lines) == 0 {
 		return ""
 	}
 
-	lines := strings.Split(strings.TrimSuffix(diff, "\n"), "\n")
 	shown := lines
 	if len(shown) > maxDiffLines {
 		shown = shown[:maxDiffLines]
@@ -95,10 +108,20 @@ func formatDiff(diff string) string {
 
 	var builder strings.Builder
 	for _, line := range shown {
-		builder.WriteString(logger.Sprintf(diffLineStyle(line), "%s\n", truncateLine(line)))
+		line = truncateLine(line)
+		if styled {
+			builder.WriteString(logger.Sprintf(diffLineStyle(line), "%s\n", line))
+		} else {
+			fmt.Fprintf(&builder, "%s\n", line)
+		}
 	}
 	if len(lines) > len(shown) {
-		builder.WriteString(logger.Sprintf(logger.Hint, "... %d more lines\n", len(lines)-len(shown)))
+		more := fmt.Sprintf("... %d more lines\n", len(lines)-len(shown))
+		if styled {
+			builder.WriteString(logger.Sprintf(logger.Hint, "%s", more))
+		} else {
+			builder.WriteString(more)
+		}
 	}
 	return builder.String()
 }

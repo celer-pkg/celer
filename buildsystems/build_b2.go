@@ -100,13 +100,12 @@ func (b b2) Configure(options []string) error {
 	}
 
 	// Execute configure.
-	logPath := b.getLogPath("configure")
 	title := fmt.Sprintf("[configure %s]", b.PortConfig.nameVersion())
 	configure := expr.If(runtime.GOOS == "windows", "bootstrap.bat", "./bootstrap.sh")
 
 	executor := cmd.NewExecutor(title, configure)
 	executor.SetWorkDir(b.PortConfig.SrcDir)
-	executor.SetLogPath(logPath)
+	executor.SetLogPath(b.GetLogPath("configure"))
 	if err := executor.Execute(); err != nil {
 		return err
 	}
@@ -335,11 +334,10 @@ func (b b2) Build(options []string) error {
 	command := fmt.Sprintf("%s/%s %s -j %d", b.PortConfig.SrcDir, b2file, joinedArgs, b.PortConfig.Jobs)
 
 	// Execute build.
-	logPath := b.getLogPath("build")
 	title := fmt.Sprintf("[build %s@%s]", b.PortConfig.LibName, b.PortConfig.LibVersion)
 	executor := cmd.NewExecutor(title, command)
 	executor.SetWorkDir(b.PortConfig.SrcDir)
-	executor.SetLogPath(logPath)
+	executor.SetLogPath(b.GetLogPath("build"))
 	if err := executor.Execute(); err != nil {
 		return err
 	}

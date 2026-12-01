@@ -69,6 +69,7 @@ type buildSystem interface {
 
 	Name() string
 	CheckTools() []string
+	GetLogPath(suffix string) string
 
 	// Clean repo.
 	Clean() error
@@ -95,7 +96,6 @@ type buildSystem interface {
 	rollbackEnvs()
 
 	expandOptions()
-	getLogPath(suffix string) string
 }
 
 type libraryType struct {
@@ -317,7 +317,7 @@ type BuildConfig struct {
 	envBackup   envsBackup
 }
 
-func (b BuildConfig) Validate() error {
+func (b *BuildConfig) Validate() error {
 	// Validate buildsystem.
 	name, _, hasVersion, err := b.parseBuildSystem(b.BuildSystem)
 	if err != nil {
@@ -362,7 +362,7 @@ func (b BuildConfig) Validate() error {
 	return nil
 }
 
-func (b BuildConfig) Clone(repoUrl, repoRef, archiveName string, depth int) (err error) {
+func (b *BuildConfig) Clone(repoUrl, repoRef, archiveName string, depth int) (err error) {
 	if fileio.PathExists(b.PortConfig.RepoDir) {
 		if !fileio.PathExists(filepath.Join(b.PortConfig.RepoDir, ".git")) {
 			// Not a git repo: an interrupted clone, or a tree that lost its .git. Fetch it
@@ -571,7 +571,7 @@ func (b BuildConfig) Clone(repoUrl, repoRef, archiveName string, depth int) (err
 
 // repoCacheKey returns the key used to store/restore this port's source in the
 // repo cache.
-func (b BuildConfig) repoCacheKey(nameVersion string) string {
+func (b *BuildConfig) repoCacheKey(nameVersion string) string {
 	if b.buildSystem != nil && b.buildSystem.Name() == "prebuilt" {
 		toolchain := b.Ctx.Platform().GetToolchain()
 		return strings.Join([]string{
@@ -587,7 +587,7 @@ func (b BuildConfig) repoCacheKey(nameVersion string) string {
 	return nameVersion
 }
 
-func (b BuildConfig) Clean() error {
+func (b *BuildConfig) Clean() error {
 	// Skip for none exist folder.
 	if !fileio.PathExists(b.PortConfig.RepoDir) {
 		return nil
@@ -612,7 +612,7 @@ func (b BuildConfig) Clean() error {
 	return nil
 }
 
-func (b BuildConfig) ApplyPatches() error {
+func (b *BuildConfig) ApplyPatches() error {
 	if len(b.Patches) > 0 {
 		// Apply all patches.
 		for _, patch := range b.Patches {
@@ -669,7 +669,7 @@ func (b BuildConfig) ApplyPatches() error {
 	return nil
 }
 
-func (b BuildConfig) UpdateSubmodules() error {
+func (b *BuildConfig) UpdateSubmodules() error {
 	if b.PortConfig.IgnoreSubmodule ||
 		!fileio.PathExists(filepath.Join(b.PortConfig.RepoDir, ".gitmodules")) {
 		return nil
@@ -680,17 +680,17 @@ func (b BuildConfig) UpdateSubmodules() error {
 }
 
 // Can be override by different buildsystems.
-func (b BuildConfig) configureOptions() ([]string, error) {
+func (b *BuildConfig) configureOptions() ([]string, error) {
 	return slices.Clone(b.Options), nil
 }
 
 // Can be override by different buildsystems.
-func (b BuildConfig) buildOptions() ([]string, error) {
+func (b *BuildConfig) buildOptions() ([]string, error) {
 	return nil, nil
 }
 
 // Can be override by different buildsystems.
-func (b BuildConfig) installOptions() ([]string, error) {
+func (b *BuildConfig) installOptions() ([]string, error) {
 	return nil, nil
 }
 
@@ -856,7 +856,7 @@ func (b *BuildConfig) generateCMakeConfig() error {
 	}
 	exec := cmd.NewExecutor(title, "cmake", args...)
 	exec.SetWorkDir(b.PortConfig.PackageDir)
-	exec.SetLogPath(b.getLogPath("cmake-config-configure"))
+	exec.SetLogPath(b.GetLogPath("cmake-config-configure"))
 	if err := exec.Execute(); err != nil {
 		return err
 	}
@@ -864,7 +864,7 @@ func (b *BuildConfig) generateCMakeConfig() error {
 	// cmake build.
 	exec = cmd.NewExecutor(title, "cmake", "--build", buildDir)
 	exec.SetWorkDir(b.PortConfig.PackageDir)
-	exec.SetLogPath(b.getLogPath("cmake-config-build"))
+	exec.SetLogPath(b.GetLogPath("cmake-config-build"))
 	if err := exec.Execute(); err != nil {
 		return err
 	}
@@ -872,7 +872,7 @@ func (b *BuildConfig) generateCMakeConfig() error {
 	// cmake install.
 	exec = cmd.NewExecutor(title, "cmake", "--install", buildDir)
 	exec.SetWorkDir(b.PortConfig.PackageDir)
-	exec.SetLogPath(b.getLogPath("cmake-config-install"))
+	exec.SetLogPath(b.GetLogPath("cmake-config-install"))
 	if err := exec.Execute(); err != nil {
 		return err
 	}
@@ -922,6 +922,12 @@ func (b *BuildConfig) CheckTools() []string {
 	return b.buildSystem.CheckTools()
 }
 
+func (b *BuildConfig) GetLogPath(suffix string) string {
+	parentDir := filepath.Dir(b.PortConfig.BuildDir)
+	fileName := filepath.Base(b.PortConfig.BuildDir) + fmt.Sprintf("-%s.log", suffix)
+	return filepath.Join(parentDir, fileName)
+}
+
 func (b *BuildConfig) Configured() bool {
 	return b.buildSystem.configured()
 }
@@ -941,7 +947,7 @@ func (b *BuildConfig) PythonEnvRequired() bool {
 	return false
 }
 
-func (b BuildConfig) defaultBuildTools() []string {
+func (b *BuildConfig) defaultBuildTools() []string {
 	tools := slices.Clone(b.BuildTools)
 	if strings.HasPrefix(b.BuildSystem, "cmake") {
 		tools = append(tools, b.BuildSystem)
@@ -951,7 +957,7 @@ func (b BuildConfig) defaultBuildTools() []string {
 	return tools
 }
 
-func (b BuildConfig) buildLibraryType() libraryType {
+func (b *BuildConfig) buildLibraryType() libraryType {
 	var libraryType libraryType
 	if b.BuildShared == nil && b.BuildStatic == nil {
 		libraryType.shared = true
@@ -966,7 +972,7 @@ func (b BuildConfig) buildLibraryType() libraryType {
 	return libraryType
 }
 
-func (b BuildConfig) parseBuildSystem(value string) (name, version string, hasVersion bool, err error) {
+func (b *BuildConfig) parseBuildSystem(value string) (name, version string, hasVersion bool, err error) {
 	value = strings.TrimSpace(value)
 	if value == "" {
 		return "", "", false, fmt.Errorf("build_system is empty for %s, it should be one of %s",
@@ -1051,7 +1057,7 @@ func (b *BuildConfig) expandOptions() {
 
 // expandVariables expands placeholder variables in the given string and returns the result.
 // Placeholders like ${CC}, ${CXX}, ${SYSROOT}, etc. are replaced with actual values.
-func (b BuildConfig) expandVariables(content string) string {
+func (b *BuildConfig) expandVariables(content string) string {
 	toolchain := b.Ctx.Platform().GetToolchain()
 	rootfs := b.Ctx.Platform().GetRootFS()
 
@@ -1073,14 +1079,8 @@ func (b BuildConfig) expandVariables(content string) string {
 	return content
 }
 
-func (b BuildConfig) getLogPath(suffix string) string {
-	parentDir := filepath.Dir(b.PortConfig.BuildDir)
-	fileName := filepath.Base(b.PortConfig.BuildDir) + fmt.Sprintf("-%s.log", suffix)
-	return filepath.Join(parentDir, fileName)
-}
-
 // msvcEnvs provider the MSVC environment variables required by msys2.
-func (b BuildConfig) msvcEnvs() (string, error) {
+func (b *BuildConfig) msvcEnvs() (string, error) {
 	// Append args if exist.
 	var args []string
 	var appendEnv = func(envKey, envValue string) {
@@ -1188,7 +1188,7 @@ func (b BuildConfig) msvcEnvs() (string, error) {
 }
 
 // removeLaFiles remove la files generated by libtool.
-func (b BuildConfig) removeLaFiles(root string) error {
+func (b *BuildConfig) removeLaFiles(root string) error {
 	if !fileio.PathExists(root) {
 		return nil
 	}
