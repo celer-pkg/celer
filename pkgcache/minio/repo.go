@@ -153,7 +153,7 @@ func (r RepoConfig) Restore(cacheKey string, repoInfo pkgcache.RepoInfo, archive
 			commit, err := git.ResolveRefCommit(repoInfo.RepoDir, repoInfo.RepoRef)
 			if err != nil {
 				_ = os.RemoveAll(repoInfo.RepoDir)
-				return false, fmt.Errorf("invalid cached repo, resolve ref '%s' failed for '%s' -> %w",
+				return false, fmt.Errorf("failed to resolve ref '%s' for '%s' from restored repo -> %w",
 					repoInfo.RepoRef, repoInfo.NameVersion, err)
 			}
 			expectedCommit = commit

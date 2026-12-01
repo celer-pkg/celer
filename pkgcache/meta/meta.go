@@ -118,7 +118,7 @@ func (p Port) buildMeta() (string, error) {
 
 	content, err := p.Callbacks.GenPortTomlString(p.NameVersion, p.DevDep)
 	if err != nil {
-		return "", fmt.Errorf("generate toml content of port %s -> %w", p.NameVersion, err)
+		return "", fmt.Errorf("failed to generate toml content of port %s -> %w", p.NameVersion, err)
 	}
 	p.writeSectionTitle(&buffer, p.Parents, p.NameVersion, "port")
 	fmt.Fprintf(&buffer, "%s\n", content)
