@@ -113,7 +113,7 @@ func (q qmake) Configure(options []string) error {
 	command := fmt.Sprintf("%s/configure %s", q.PortConfig.SrcDir, joinedOptions)
 	title := fmt.Sprintf("[configure %s]", q.PortConfig.nameVersion())
 	executor := cmd.NewExecutor(title, command)
-	executor.SetLogPath(q.getLogPath("configure"))
+	executor.SetLogPath(q.GetLogPath("configure"))
 	executor.SetWorkDir(expr.If(q.BuildInSource, q.PortConfig.SrcDir, q.PortConfig.BuildDir))
 	if err := executor.Execute(); err != nil {
 		return err
@@ -133,7 +133,7 @@ func (q qmake) Build(options []string) error {
 	// Execute build.
 	title := fmt.Sprintf("[build %s]", q.PortConfig.nameVersion())
 	executor := cmd.NewExecutor(title, command)
-	executor.SetLogPath(q.getLogPath("build"))
+	executor.SetLogPath(q.GetLogPath("build"))
 	executor.SetWorkDir(q.PortConfig.BuildDir)
 	if err := executor.Execute(); err != nil {
 		return err
@@ -146,7 +146,7 @@ func (q qmake) Install(options []string) error {
 	// Execute install.
 	title := fmt.Sprintf("[install %s]", q.PortConfig.nameVersion())
 	executor := cmd.NewExecutor(title, "make install")
-	executor.SetLogPath(q.getLogPath("install"))
+	executor.SetLogPath(q.GetLogPath("install"))
 	executor.SetWorkDir(q.PortConfig.BuildDir)
 	if err := executor.Execute(); err != nil {
 		return err

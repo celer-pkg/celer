@@ -287,7 +287,7 @@ func (m makefiles) Configure(options []string) error {
 
 	title := fmt.Sprintf("[configure %s]", m.PortConfig.nameVersion())
 	executor := cmd.NewExecutor(title, command)
-	executor.SetLogPath(m.getLogPath("configure"))
+	executor.SetLogPath(m.GetLogPath("configure"))
 	executor.SetWorkDir(expr.If(m.BuildInSource, m.PortConfig.SrcDir, m.PortConfig.BuildDir))
 
 	// Use msys2 and msvc env only when in windows and not using perl.
@@ -338,7 +338,7 @@ func (m makefiles) Build(options []string) error {
 	// Execute build.
 	title := fmt.Sprintf("[build %s]", m.PortConfig.nameVersion())
 	executor := cmd.NewExecutor(title, command)
-	executor.SetLogPath(m.getLogPath("build"))
+	executor.SetLogPath(m.GetLogPath("build"))
 
 	// Use msys2 and msvc envs for Windows builds (only for autoconf projects).
 	if runtime.GOOS == "windows" && !configureWithPerl && !useNMake {
@@ -393,7 +393,7 @@ func (m makefiles) Install(options []string) error {
 	// Execute install.
 	title := fmt.Sprintf("[install %s]", m.PortConfig.nameVersion())
 	executor := cmd.NewExecutor(title, command)
-	executor.SetLogPath(m.getLogPath("install"))
+	executor.SetLogPath(m.GetLogPath("install"))
 
 	// Use msys2 and msvc envs for Windows builds (only for autoconf projects).
 	if runtime.GOOS == "windows" && !configureWithPerl {

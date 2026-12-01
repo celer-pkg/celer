@@ -205,7 +205,7 @@ func (b bazel) Configure(options []string) error {
 		scripts = b.expandVariables(scripts)
 		title := fmt.Sprintf("[configure %s]", b.PortConfig.nameVersion())
 		executor := cmd.NewExecutor(title, scripts)
-		executor.SetLogPath(b.getLogPath("configure"))
+		executor.SetLogPath(b.GetLogPath("configure"))
 		executor.SetWorkDir(b.PortConfig.SrcDir)
 		if err := executor.Execute(); err != nil {
 			return err
@@ -236,7 +236,7 @@ func (b bazel) Build(options []string) error {
 		scripts = b.expandVariables(scripts)
 		title := fmt.Sprintf("[build %s]", b.PortConfig.nameVersion())
 		executor := cmd.NewExecutor(title, scripts)
-		executor.SetLogPath(b.getLogPath("build"))
+		executor.SetLogPath(b.GetLogPath("build"))
 		executor.SetWorkDir(b.PortConfig.SrcDir)
 		if err := executor.Execute(); err != nil {
 			return err
@@ -258,7 +258,7 @@ func (b bazel) Build(options []string) error {
 
 	title := fmt.Sprintf("[build %s]", b.PortConfig.nameVersion())
 	executor := cmd.NewExecutor(title, "bazel", b.startupArgs(args...)...)
-	executor.SetLogPath(b.getLogPath("build"))
+	executor.SetLogPath(b.GetLogPath("build"))
 	executor.SetWorkDir(b.PortConfig.SrcDir)
 	if err := executor.Execute(); err != nil {
 		return err
@@ -292,7 +292,7 @@ func (b bazel) Install(options []string) error {
 		scripts = b.expandVariables(scripts)
 		title := fmt.Sprintf("[install %s]", b.PortConfig.nameVersion())
 		executor := cmd.NewExecutor(title, scripts)
-		executor.SetLogPath(b.getLogPath("install"))
+		executor.SetLogPath(b.GetLogPath("install"))
 		executor.SetWorkDir(b.PortConfig.SrcDir)
 		if err := executor.Execute(); err != nil {
 			return err
