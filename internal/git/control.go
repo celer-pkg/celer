@@ -49,7 +49,7 @@ func UpdateRepo(target, repoDir, repoUrl, repoRef string, force bool) error {
 
 	// RepoUrl is mandatory for check if url changed.
 	if repoUrl == "" {
-		return fmt.Errorf("repoUrl is not specified when update port.")
+		return fmt.Errorf("repo url is not specified")
 	}
 
 	// Check if repo is modified.
