@@ -3,6 +3,7 @@ package configs
 import (
 	"fmt"
 	"path/filepath"
+	"strings"
 
 	"github.com/celer-pkg/celer/context"
 	"github.com/celer-pkg/celer/internal/dirs"
@@ -22,6 +23,20 @@ func (c *Celer) ProxyHostPort() (host string, port int) {
 
 func (c *Celer) Version() string {
 	return Version
+}
+
+func (c *Celer) ConfRepoUrl() string {
+	if url := strings.TrimSpace(c.Main.ConfUrl); url != "" {
+		return url
+	}
+
+	if fileio.PathExists(filepath.Join(dirs.ConfDir, ".git")) {
+		if url, err := git.GetRepoUrl(dirs.ConfDir); err == nil {
+			return strings.TrimSpace(url)
+		}
+	}
+
+	return ""
 }
 
 func (c *Celer) ConfUrlRef() (string, string, error) {
