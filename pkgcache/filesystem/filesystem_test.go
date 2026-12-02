@@ -84,7 +84,7 @@ func TestDoUploadFile_UploadsNewFile(t *testing.T) {
 	assertDirEmpty(t, tmpDirOf(fs))
 }
 
-func TestDoUploadFile_SkipsExistingValidFile(t *testing.T) {
+func TestDoUploadFile_SkipsSameFile(t *testing.T) {
 	f := newTestFS(t)
 	srcDir := t.TempDir()
 	localPath := filepath.Join(srcDir, "pkg.tar.gz")
@@ -144,8 +144,8 @@ func TestDoUploadFile_OverwritesCorruptFile(t *testing.T) {
 func TestDoUploadFile_MissingSource(t *testing.T) {
 	f := newTestFS(t)
 	remotePath := filepath.Join(f.cacheDirNode, "pkg.tar.gz")
-
-	err := f.doUploadFile(filepath.Join(t.TempDir(), "missing.tar.gz"), remotePath, sha256Hex(nil), nil)
+	localPath := filepath.Join(t.TempDir(), "missing.tar.gz")
+	err := f.doUploadFile(localPath, remotePath, sha256Hex(nil), nil)
 	if err == nil {
 		t.Fatal("expected an error for a missing source file")
 	}
