@@ -57,7 +57,7 @@ func TestSearchCmd_Search_ExactMatch(t *testing.T) {
 
 	// Check if we found at least one result.
 	if len(results) == 0 {
-		t.Log("Warning: No results found for zlib@1.3.1 (port may not exist in test-conf)")
+		t.Log("Warning: No results found for zlib@1.3.1 (port may not exist in celer-conf)")
 	} else {
 		// Verify result contains expected port.
 		found := slices.Contains(results, "zlib@1.3.1")

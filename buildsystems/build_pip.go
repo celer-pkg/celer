@@ -3,8 +3,10 @@ package buildsystems
 import (
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 
 	"github.com/celer-pkg/celer/buildtools"
@@ -17,9 +19,9 @@ func NewPip(config *BuildConfig) *pip {
 	return &pip{BuildConfig: config}
 }
 
-// pip installs a declarative list of Python packages. Target ports install
-// into the target site-packages through the target Python (optionally under
-// qemu); For dev/host ports then install into the host venv.
+// pip installs python_packages. Target ports use the target Python (under qemu
+// through a private binfmt_misc namespace when cross-compiling); dev/host ports
+// use the host venv.
 type pip struct {
 	*BuildConfig
 }
@@ -35,10 +37,23 @@ func (p pip) configured() bool {
 func (p pip) CheckTools() []string {
 	toolchain := p.Ctx.Platform().GetToolchain()
 	tools := p.defaultBuildTools()
-	configMatch := p.BuildConfig.SystemProcessor == "aarch64" && p.BuildConfig.SystemName == "linux"
-	detectMatch := toolchain.GetSystemProcessor() == "aarch64" && toolchain.GetSystemName() == "linux"
-	if configMatch || detectMatch {
-		tools = append(tools, "qemu-aarch64")
+	candidates := []struct{ processor, systemName string }{
+		{p.BuildConfig.SystemProcessor, p.BuildConfig.SystemName},
+		{toolchain.GetSystemProcessor(), toolchain.GetSystemName()},
+	}
+	for _, candidate := range candidates {
+		processor := expr.FormatProcessor(candidate.processor)
+		if !strings.EqualFold(candidate.systemName, "linux") {
+			continue
+		}
+		if processor == "" || processor == expr.FormatProcessor(runtime.GOARCH) {
+			continue
+		}
+		tool := "qemu-" + processor
+		if _, ok := binfmtTargets[processor]; !ok || slices.Contains(tools, tool) {
+			continue
+		}
+		tools = append(tools, tool)
 	}
 	return tools
 }
@@ -70,6 +85,9 @@ func (p pip) Build(options []string) error {
 	}
 	pythonExe, err := p.pythonExecutable()
 	if err != nil {
+		return err
+	}
+	if err := p.ensureBinfmtWrapper(); err != nil {
 		return err
 	}
 	wheelhouse, err := p.wheelhouseDir()
@@ -154,14 +172,15 @@ func (p pip) downloadWheels(pythonExe, wheelhouse, requirementsFile string) erro
 	return p.runPip("download", pythonExe, args)
 }
 
-func (p pip) runPip(logSuffix, pythonExe string, args []string) error {
-	command, commandArgs := pythonExe, args
-	emulated := false
-	if emulator, emulatorArgs := p.emulatorCommand(); emulator != "" {
-		emulated = true
-		command = emulator
-		commandArgs = append([]string{}, emulatorArgs...)
-		commandArgs = append(commandArgs, pythonExe)
+func (p pip) runPip(logSuffix, pythonPath string, args []string) error {
+	command, commandArgs := pythonPath, args
+	emulated := p.needsEmulation()
+	if emulated {
+		command = "unshare"
+		commandArgs = []string{
+			"--user", "--map-root-user", "--mount", "--propagation", "private",
+			p.binfmtWrapperPath(), pythonPath,
+		}
 		commandArgs = append(commandArgs, args...)
 	}
 
@@ -275,42 +294,143 @@ func (p pip) wheelhouseDir() (string, error) {
 	return filepath.Join(p.Ctx.Downloads(), "python-wheels", "py"+minorVersion(pythonVersion)+"-"+scope), nil
 }
 
-func (p pip) emulatorCommand() (string, []string) {
-	if p.DevDep || p.HostDev {
-		return "", nil
+// needsEmulation reports whether pip must execute target binaries through qemu.
+func (p pip) needsEmulation() bool {
+	if runtime.GOOS != "linux" || p.DevDep || p.HostDev {
+		return false
+	}
+	processor := expr.FormatProcessor(p.Ctx.Platform().GetToolchain().GetSystemProcessor())
+	return processor != "" && processor != expr.FormatProcessor(runtime.GOARCH)
+}
+
+func (p pip) binfmtWrapperPath() string {
+	return filepath.Join(p.PortConfig.BuildDir, "binfmt-exec.sh")
+}
+
+// ensureBinfmtWrapper writes the wrapper and verifies the private namespace by
+// running it with /bin/true.
+func (p pip) ensureBinfmtWrapper() error {
+	if !p.needsEmulation() {
+		return nil
 	}
 
 	processor := expr.FormatProcessor(p.Ctx.Platform().GetToolchain().GetSystemProcessor())
-	if processor == "" || processor == expr.FormatProcessor(runtime.GOARCH) {
-		return "", nil
+	emulator, err := p.emulatorPath(processor)
+	if err != nil {
+		return err
+	}
+	script, err := binfmtWrapperScript(processor, emulator)
+	if err != nil {
+		return err
+	}
+	wrapper := p.binfmtWrapperPath()
+	if err := os.WriteFile(wrapper, []byte(script), 0o755); err != nil {
+		return fmt.Errorf("failed to write binfmt wrapper %s -> %w", wrapper, err)
 	}
 
-	for _, tool := range p.CheckTools() {
-		name, _, _ := strings.Cut(tool, "@")
-		name = strings.TrimSpace(name)
-
-		// "qemu" is generic: derive the qemu binary from the target processor.
-		if name == "qemu" {
-			return "qemu-" + processor + "-static", p.emulatorArgs()
-		}
-
-		// "qemu-aarch64" (optionally "-static") names the architecture explicitly.
-		base := strings.TrimSuffix(name, "-static")
-		arch, ok := strings.CutPrefix(base, "qemu-")
-		if !ok || expr.FormatProcessor(arch) != processor {
-			continue
-		}
-		return "qemu-" + processor + "-static", p.emulatorArgs()
+	probe := exec.Command("unshare", "--user", "--map-root-user", "--mount", "--propagation", "private", wrapper, "/bin/true")
+	if output, err := probe.CombinedOutput(); err != nil {
+		return fmt.Errorf("cannot execute %s binaries on %s: private binfmt_misc is unavailable (%v: %s); enable unprivileged user namespaces or put a prebuilt wheel in the wheelhouse",
+			processor, expr.FormatProcessor(runtime.GOARCH), err, strings.TrimSpace(string(output)))
 	}
-	return "", nil
+	return nil
 }
 
-func (p pip) emulatorArgs() []string {
-	rootfs := p.Ctx.Platform().GetRootFS()
-	if rootfs == nil {
-		return nil
+// emulatorPath returns the absolute qemu path required by binfmt_misc.
+func (p pip) emulatorPath(processor string) (string, error) {
+	if _, ok := binfmtTargets[processor]; !ok {
+		return "", fmt.Errorf("cannot emulate target processor %q for %s: no qemu binfmt registration is defined",
+			processor, p.PortConfig.nameVersion())
 	}
-	return []string{"-L", rootfs.GetAbsDir()}
+	name := "qemu-" + processor + "-static"
+	path, err := exec.LookPath(name)
+	if err != nil {
+		return "", fmt.Errorf("failed to locate %s for %s, the qemu tool should provide it -> %w",
+			name, p.PortConfig.nameVersion(), err)
+	}
+	path, err = filepath.Abs(path)
+	if err != nil {
+		return "", fmt.Errorf("failed to resolve %s -> %w", name, err)
+	}
+	if err := validateBinfmtInterpreter(path); err != nil {
+		return "", err
+	}
+	return path, nil
+}
+
+// binfmtTarget describes how to recognize one ELF architecture.
+type binfmtTarget struct {
+	machine   uint16 // ELF e_machine
+	bigEndian bool
+}
+
+// binfmtTargets lists the architectures with a matching qemu-<name>-static
+// tool. MIPS 32- and 64-bit binaries share e_machine; a 64-bit target only
+// produces 64-bit binaries, so matching e_machine is enough.
+var binfmtTargets = map[string]binfmtTarget{
+	"aarch64":  {machine: 183},
+	"mips64":   {machine: 8, bigEndian: true},
+	"mips64el": {machine: 8},
+	"ppc64":    {machine: 21, bigEndian: true},
+	"ppc64le":  {machine: 21},
+}
+
+// binfmtWrapperScript mounts a private binfmt_misc and registers qemu. The
+// registration uses literal \xHH text; raw NUL bytes truncate the kernel parser.
+func binfmtWrapperScript(processor, emulator string) (string, error) {
+	target, ok := binfmtTargets[processor]
+	if !ok {
+		return "", fmt.Errorf("cannot register qemu binfmt for target processor %q", processor)
+	}
+	if err := validateBinfmtInterpreter(emulator); err != nil {
+		return "", err
+	}
+	magic := binfmtMagic(target)
+	registration := fmt.Sprintf(":qemu-%s:M:18:%s:%s:%s:P", processor, magic, binfmtMask, emulator)
+	return "#!/bin/sh\n" +
+		"set -e\n" +
+		"mount -t binfmt_misc binfmt_misc /proc/sys/fs/binfmt_misc\n" +
+		"printf '%s\\n' '" + registration + "' > /proc/sys/fs/binfmt_misc/register\n" +
+		"exec \"$@\"\n", nil
+}
+
+// binfmtMagic matches the ELF e_machine field at offset 18, so only target
+// binaries are emulated.
+func binfmtMagic(target binfmtTarget) string {
+	machine := target.machineBytes()
+	return escapeBytes(machine[:])
+}
+
+// binfmtMask compares both e_machine bytes.
+const binfmtMask = `\xff\xff`
+
+func (t binfmtTarget) machineBytes() [2]byte {
+	if t.bigEndian {
+		return [2]byte{byte(t.machine >> 8), byte(t.machine)}
+	}
+	return [2]byte{byte(t.machine), byte(t.machine >> 8)}
+}
+
+func escapeBytes(values []byte) string {
+	var b strings.Builder
+	for _, value := range values {
+		fmt.Fprintf(&b, `\x%02x`, value)
+	}
+	return b.String()
+}
+
+// maxBinfmtInterpreterLen is the kernel limit for the registration interpreter.
+const maxBinfmtInterpreterLen = 127
+
+func validateBinfmtInterpreter(path string) error {
+	if strings.ContainsAny(path, ":'\n\r") {
+		return fmt.Errorf("interpreter path %q contains a quote, colon or newline", path)
+	}
+	if len(path) > maxBinfmtInterpreterLen {
+		return fmt.Errorf("interpreter path %q exceeds the binfmt_misc limit of %d bytes, use a shorter workspace path",
+			path, maxBinfmtInterpreterLen)
+	}
+	return nil
 }
 
 func formatPythonPackage(spec string) (string, error) {

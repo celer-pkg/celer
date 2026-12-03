@@ -907,7 +907,7 @@ func (b *BuildConfig) InitBuildSystem() error {
 		b.buildSystem = NewNoBuild(b)
 	case "pip":
 		b.buildSystem = NewPip(b)
-	case "python", "custom":
+	case "custom":
 		b.buildSystem = NewCustom(b)
 	default:
 		return fmt.Errorf("unsupported build system for %s", b.BuildSystem)

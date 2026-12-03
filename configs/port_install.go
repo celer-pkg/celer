@@ -736,6 +736,12 @@ func (p Port) installPackageFiles(destDir string, useLinks bool) error {
 		return err
 	}
 
+	// Staging trees (useLinks) are build-time views and keep every file.
+	// Only the installed tree need to drop bin/sbin of non-project ports.
+	if !useLinks {
+		files = p.filterRuntimeFiles(files)
+	}
+
 	// Copy files from package to installed dir.
 	for _, file := range files {
 		if p.DevDep || p.HostDep {
@@ -1452,10 +1458,13 @@ func (p *Port) bindStagingDir(stagingDir string) {
 	devTargetDir := filepath.Join(stagingDir, p.MatchedConfig.PortConfig.HostName+"-dev")
 	targetDir := filepath.Join(stagingDir, p.MatchedConfig.PortConfig.LibraryDir)
 	p.exprVars.Put("DEV_STAGING_DIR", devTargetDir)
+	p.exprVars.Put("DEV_DEPS_DIR", devTargetDir)
 	if p.MatchedConfig.DevDep || p.MatchedConfig.HostDev {
 		p.exprVars.Put("STAGING_DIR", devTargetDir)
+		p.exprVars.Put("DEPS_DIR", devTargetDir)
 	} else {
 		p.exprVars.Put("STAGING_DIR", targetDir)
+		p.exprVars.Put("DEPS_DIR", targetDir)
 	}
 
 	// Synchronize vars from port to its buildConfig.
@@ -1483,6 +1492,10 @@ func (p Port) writeTraceFile(installedFrom string) error {
 	if err != nil {
 		return fmt.Errorf("failed to get package files -> %w", err)
 	}
+
+	// Keep the trace in sync with what installPackageFiles actually merged, so
+	// `celer remove` never tries to delete files that were filtered out.
+	packageFiles = p.filterRuntimeFiles(packageFiles)
 
 	// For Python packages, transform paths to be relative to installed/.
 	// PackageFiles returns "libraryDir/relative/path", we need "venv-x.y@project/relative/path".

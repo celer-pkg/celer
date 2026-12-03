@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 
 	"github.com/celer-pkg/celer/buildsystems"
@@ -459,6 +460,36 @@ func (p Port) PackageFiles(packageDir, platformName, projectName string) ([]stri
 	return files, nil
 }
 
+// isProjectPort reports whether this port is defined in project's ports.
+func (p Port) isProjectPort() bool {
+	return slices.Contains(p.ctx.Project().GetPorts(), p.NameVersion())
+}
+
+func (p Port) filterRuntimeFiles(files []string) []string {
+	// Only third-party ports drop their executables: dev/host tools and venv
+	// packages need theirs, and project ports are the deliverables themselves.
+	if p.DevDep || p.HostDep || p.installIntoVenv() || p.isProjectPort() {
+		return files
+	}
+
+	// Executables under bin/ and sbin/ of non-project ports are filtered and skipped.
+	libraryDir := p.ctx.LibraryFolder()
+	filtered := make([]string, 0, len(files))
+	for _, file := range files {
+		relativePath, err := filepath.Rel(libraryDir, file)
+		if err != nil {
+			filtered = append(filtered, file)
+			continue
+		}
+		first, _, _ := strings.Cut(filepath.ToSlash(relativePath), "/")
+		if first == "bin" || first == "sbin" {
+			continue
+		}
+		filtered = append(filtered, file)
+	}
+	return filtered
+}
+
 func (p Port) IsHostSupported() bool {
 	// Only build_tool ports (like m4, automake, libtool, autoconf) are restricted to Linux/Darwin.
 	if !p.Package.BuildTool {
@@ -609,4 +640,12 @@ func (p Port) currentSystemProcessor() string {
 		return toolchain.GetSystemProcessor()
 	}
 	return runtime.GOARCH
+}
+
+func (p Port) deployExcludes() []string {
+	if p.isProjectPort() {
+		return nil
+	}
+
+	return []string{"/bin/", "/sbin/"}
 }
