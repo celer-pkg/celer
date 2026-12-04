@@ -473,7 +473,7 @@ func InitAsLocalRepo(repoDir, target string) error {
 	}
 
 	// git add
-	cmd = exec.Command("git", "-C", repoDir, "add", "-A")
+	cmd = exec.Command("git", "-C", repoDir, "add", "-f", "-A")
 	cmd.Env = gitEnv
 	if err := runTask("add -A", cmd); err != nil {
 		return fmt.Errorf("failed to git add -A: %w (output: %s)", err, output)
