@@ -226,8 +226,7 @@ func (m Minio) uploadFile(filePath, objectName, displayName string) error {
 
 	title := fmt.Sprintf("uploading '%s'", displayName)
 	completed := func(formattedTimeCost, formattedSize string) {
-		logger.NewProgressTask(logger.OpStore, displayName).
-			Complete("", formattedSize, formattedTimeCost)
+		logger.NewProgressTask(logger.OpStore, displayName).Complete("", formattedSize, formattedTimeCost)
 	}
 	progress := fileio.NewProgressBar(title, fileStat.Size(), completed)
 	if _, err := m.putObject(filePath, objectName, &progressHook{writer: progress}); err != nil {

@@ -408,17 +408,18 @@ func (b *BuildConfig) setEnvFlags() {
 		sysrootDir := rootfs.GetAbsDir()
 		b.envBackup.setenv("SYSROOT", sysrootDir)
 
-		// Update CFLAGS/CXXFLAGS
+		// Update CFLAGS/CXXFLAGS/LDFLAGS
 		b.appendIncludeDir(filepath.Join(targetDir, "include"))
+		b.appendLibDir(filepath.Join(targetDir, "lib"))
+
+		// Port-level "include_dirs/lib_dirs" are applied before the sysroot dirs,
+		// so explicit port configuration overrides the libraries shipped in the sysroot.
+		b.appendPortDirs()
+
+		// Add sysroot include dirs.
 		for _, item := range rootfs.GetIncludeDirs() {
 			includeDir := filepath.Join(sysrootDir, item)
 			b.appendIncludeDir(includeDir)
-		}
-
-		// Update LDFLAGS
-		// Add dependency lib dir first (so it takes higher priority than sysroot lib dirs).
-		if targetLibDir := filepath.Join(targetDir, "lib"); fileio.PathExists(targetLibDir) {
-			b.appendLibDir(targetLibDir)
 		}
 
 		// Add sysroot lib dirs.
@@ -431,12 +432,12 @@ func (b *BuildConfig) setEnvFlags() {
 	} else {
 		// Update CFLAGS/CXXFLAGS/LDFLAGS
 		b.appendIncludeDir(filepath.Join(targetDir, "include"))
-		if targetLibDir := filepath.Join(targetDir, "lib"); fileio.PathExists(targetLibDir) {
-			b.appendLibDir(targetLibDir)
-		}
+		b.appendLibDir(filepath.Join(targetDir, "lib"))
+		b.appendPortDirs()
 	}
+}
 
-	// Convert "include_dirs" and "lib_dirs" into CFLAGS/CXXFLAGS/LDFLAGS for makefiles.
+func (b *BuildConfig) appendPortDirs() {
 	for _, includeDir := range b.IncludeDirs {
 		includeDir = b.ExprVars.Expand(includeDir)
 		b.appendIncludeDir(includeDir)
@@ -447,7 +448,7 @@ func (b *BuildConfig) setEnvFlags() {
 	}
 }
 
-func (b BuildConfig) rollbackEnvs() {
+func (b *BuildConfig) rollbackEnvs() {
 	b.envBackup.rollback()
 }
 

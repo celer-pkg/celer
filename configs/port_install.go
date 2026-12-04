@@ -323,18 +323,10 @@ func (p *Port) pkgCacheStoreSkipReason() (string, error) {
 		return "offline mode", nil
 	}
 
-	// Check if source modified. Only git-tracked sources can be inspected: a
-	// prebuilt source that was never restored from the repo cache has no .git.
-	repoDir := p.MatchedConfig.PortConfig.RepoDir
-	if fileio.PathExists(filepath.Join(repoDir, ".git")) {
-		modified, err := git.IsModified(repoDir)
-		if err != nil {
-			return "", err
-		}
-		p.sourceModified = modified
-		if p.sourceModified {
-			return "source repo is modified", nil
-		}
+	// Source modifications recorded before celer started building (see
+	// installFromSource).
+	if p.sourceModified {
+		return "source repo is modified", nil
 	}
 
 	// Only repos that match the configured source ref can store package cache.
@@ -666,6 +658,9 @@ func (p *Port) installFromSource(options InstallOptions) error {
 		return err
 	}
 
+	// Record the source state before applying patches or builds dependencies.
+	p.sourceModified = p.sourceRepoModified()
+
 	// Setup platform.
 	if err := p.ctx.Platform().Setup(); err != nil {
 		return err
@@ -910,19 +905,28 @@ func (p *Port) tryStoreArtifact(metaData string) error {
 		return nil
 	}
 
-	// Check if pkgcache was configured and not read-only.
+	// pkgcache no configure, no store.
 	pkgCache := p.ctx.PkgCache()
-	if pkgCache == nil || pkgCache.IsReadOnly() {
+	if pkgCache == nil {
+		logger.PrintWarning("storing the artifact was aborted because pkgcache is not configured.")
+		return nil
+	}
+
+	// pkgcache readonly, no store.
+	if pkgCache.IsReadOnly() {
+		logger.PrintWarning("storing the artifact was aborted because pkgcache is configured as readonly.")
 		return nil
 	}
 
 	// One of FS and minio should be configured.
 	if pkgCache.GetFS() == nil && pkgCache.GetMinio() == nil {
+		logger.PrintWarning("storing the artifact was aborted because neither 'fs' nor 'minio' is configured for pkgcache.")
 		return nil
 	}
 
 	// The reason to skip store may be "source is modified" and others.
 	if p.pkgCacheStoreSkippedReason != "" {
+		logger.PrintWarning("storing the artifact was aborted because %s.", p.pkgCacheStoreSkippedReason)
 		return nil
 	}
 
