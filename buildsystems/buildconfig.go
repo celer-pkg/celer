@@ -390,10 +390,9 @@ func (b *BuildConfig) Clone(repoUrl, repoRef, archiveName string, depth int) (er
 			if len(entities) == 1 && entities[0].Name() == ".git" {
 				entities = nil
 			}
-
 			if len(entities) > 0 {
 				if b.PortConfig.Checksum != "" {
-					// Hard reset to specified git commit hash.
+					// Hard reset to specified git commit hash for real git repo.
 					if strings.HasSuffix(repoUrl, ".git") {
 						if err := git.HardReset(b.PortConfig.RepoDir, b.PortConfig.Checksum); err != nil {
 							return err
@@ -401,10 +400,17 @@ func (b *BuildConfig) Clone(repoUrl, repoRef, archiveName string, depth int) (er
 						return nil
 					}
 
-					// For the archive repository: extract again, restore from pkgcache again, or download again.
-					if err := os.RemoveAll(b.PortConfig.RepoDir); err != nil {
-						return fmt.Errorf("failed to remove local repo src dir -> %w", err)
+					// For the archive repository: the tree was extracted from this
+					// port's archive and is tracked as a local repo, so clean it
+					// instead of extracting it again.
+					if modified, err := git.IsModified(b.PortConfig.RepoDir); err != nil {
+						return err
+					} else if modified {
+						if err := git.CleanRepo(b.PortConfig.nameVersion(), b.PortConfig.RepoDir); err != nil {
+							return err
+						}
 					}
+					return nil
 				} else {
 					// Pin to resolved commit if available (from pre-deploy ref resolution).
 					if commit := refs.GetResolvedCommit(b.PortConfig.nameVersion()); commit != "" {
