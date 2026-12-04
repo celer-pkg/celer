@@ -98,7 +98,7 @@ func (p Port) explainCacheMiss(cache pkgcache.AritifactCache, buildhash string) 
 		return
 	}
 	if !found {
-		logger.PrintInfo("no complete cached build of %s to compare with", p.NameVersion())
+		logger.PrintWarning("no cached build found for %s to compare with", p.NameVersion())
 		return
 	}
 	if cachedHash == buildhash {
