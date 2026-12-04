@@ -417,7 +417,9 @@ func (b *BuildConfig) setEnvFlags() {
 
 		// Update LDFLAGS
 		// Add dependency lib dir first (so it takes higher priority than sysroot lib dirs).
-		b.appendLibDir(filepath.Join(targetDir, "lib"))
+		if targetLibDir := filepath.Join(targetDir, "lib"); fileio.PathExists(targetLibDir) {
+			b.appendLibDir(targetLibDir)
+		}
 
 		// Add sysroot lib dirs.
 		for _, item := range rootfs.GetLibDirs() {
@@ -429,7 +431,9 @@ func (b *BuildConfig) setEnvFlags() {
 	} else {
 		// Update CFLAGS/CXXFLAGS/LDFLAGS
 		b.appendIncludeDir(filepath.Join(targetDir, "include"))
-		b.appendLibDir(filepath.Join(targetDir, "lib"))
+		if targetLibDir := filepath.Join(targetDir, "lib"); fileio.PathExists(targetLibDir) {
+			b.appendLibDir(targetLibDir)
+		}
 	}
 
 	// Convert "include_dirs" and "lib_dirs" into CFLAGS/CXXFLAGS/LDFLAGS for makefiles.
@@ -526,11 +530,6 @@ func (b *BuildConfig) appendLibDir(libDir string) {
 	// Windows: MSVC/Clang-cl ----------- Linux: GCC/Clang
 	// LIB=xxx\lib;%LIB% ---------------- -L "xxx/lib"
 	// LINK=mylib.lib %LINK% ------------ -l "mylib"
-
-	// Toolchain may throw error if lib dir not exists.
-	if !fileio.PathExists(libDir) {
-		return
-	}
 
 	toolchain := b.Ctx.Platform().GetToolchain()
 	switch toolchain.GetName() {

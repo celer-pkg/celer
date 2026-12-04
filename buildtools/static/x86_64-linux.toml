@@ -76,3 +76,39 @@
   sha256 = "dce64b2dc6b005485c7aa735a7ea39cb0006bf7e5badc28b324b2cd0c73d883f"
   archive = "qemu-aarch64-static"
   paths = ["qemu-aarch64-static-v7.2.0-1"]
+
+[[build_tools]]
+  name = "qemu-mips64"
+  version = "v7.2.0-1"
+  default = true
+  url = "https://github.com/multiarch/qemu-user-static/releases/download/v7.2.0-1/qemu-mips64-static"
+  sha256 = "1ae9b51ef500b781719c3317682dcced0ef481c421a1fed239c5c28bcf55d42e"
+  archive = "qemu-mips64-static"
+  paths = ["qemu-mips64-static-v7.2.0-1"]
+
+[[build_tools]]
+  name = "qemu-mips64el"
+  version = "v7.2.0-1"
+  default = true
+  url = "https://github.com/multiarch/qemu-user-static/releases/download/v7.2.0-1/qemu-mips64el-static"
+  sha256 = "458e73558155d8fe259fa1d492b0ebfe606ef992fef34f2d9679828da0fae552"
+  archive = "qemu-mips64el-static"
+  paths = ["qemu-mips64el-static-v7.2.0-1"]
+
+[[build_tools]]
+  name = "qemu-ppc64"
+  version = "v7.2.0-1"
+  default = true
+  url = "https://github.com/multiarch/qemu-user-static/releases/download/v7.2.0-1/qemu-ppc64-static"
+  sha256 = "1e487003ad586ee308c873b342a392e6d105776e10140099013019337950c588"
+  archive = "qemu-ppc64-static"
+  paths = ["qemu-ppc64-static-v7.2.0-1"]
+
+[[build_tools]]
+  name = "qemu-ppc64le"
+  version = "v7.2.0-1"
+  default = true
+  url = "https://github.com/multiarch/qemu-user-static/releases/download/v7.2.0-1/qemu-ppc64le-static"
+  sha256 = "a8855b9a9cdefbe2163d9f7851fb71c77207d816451237caed616eb9b03229ac"
+  archive = "qemu-ppc64le-static"
+  paths = ["qemu-ppc64le-static-v7.2.0-1"]

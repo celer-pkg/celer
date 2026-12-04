@@ -237,7 +237,7 @@ func TestUpdateCmd_Completion(t *testing.T) {
 		suggestions, _ := updateCmd.Completion(cmd, []string{}, "project")
 
 		// Check if any project suggestions are returned,
-		// The actual projects depend on the test-conf repo.
+		// The actual projects depend on the celer-conf repo.
 		if len(suggestions) == 0 {
 			t.Log("No project suggestions found (may be acceptable)")
 		}
