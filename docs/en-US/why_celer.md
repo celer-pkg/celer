@@ -1,87 +1,96 @@
 # Why Choose Celer?
 
-> *Celer is a C/C++ package manager built for engineering delivery — an Accelerator for C/C++ projects, focused on the most expensive, painful, and repeatedly error-prone parts of dependency management.*
+> *Celer is a C/C++ package manager for engineering delivery. It does not replace your build system — it manages what surrounds it: dependency versions, platforms, toolchains, caches, and the handoff to teammates and CI.*
 
-## 🎯 Celer's Core Design
+## 🎯 Four design choices
 
-### 1. TOML Declarative Configuration — Host a Library in Seconds
+### 1. A port is a TOML file
 
-`port.toml` + `project.toml` + `platform.toml` are all TOML declarative — no scripting. Changing a port's build options = editing one line of TOML, no programming required.
+A library is described with `port.toml`: url, ref, build system, options, patches, dependencies.
 
-The biggest benefit of declarative configuration is **low barrier**: no need to learn Python or CMake script syntax. Any developer who can read a config file can host a new library. This drastically shortens the new-library integration cycle — from "find an expert to write a recipe" to "edit one line of TOML."
+```toml
+[package]
+  url = "https://github.com/google/glog.git"
+  ref = "v0.6.0"
 
-### 2. Delivery-Oriented — One-Command Build, Install, and Reproducible Delivery
+[[build_configs]]
+  build_system = "cmake"
+  dependencies = ["gflags@2.2.2"]
+  options = ["-DBUILD_TESTING=OFF"]
+```
 
-`celer deploy` builds and installs all dependencies for an entire project in one command, producing a deliverable installation directory. Built-in snapshot export (`--snapshot`) records the exact commit + build environment for every port, enabling reproducible delivery.
+No recipe code and no build DSL to learn. The project keeps using its own CMake, Meson or Makefiles; Celer drives the configure, build and install steps. Adding or changing a library is a config edit, not a programming task.
 
-This means build results go beyond "compilation passed" — they directly produce deliverable, traceable artifacts. The same snapshot can reproduce an identical build environment on any machine.
+See [Port configuration](./base_practice_port.md) for the full schema.
 
-### 3. Project-Platform-BuildType Three-Dimensional Isolation
+### 2. Platform × project × build type isolation
 
-`installed/<platform>@<project>@<buildType>/` directory structure provides natural isolation. The same machine can hold `x86_64-linux@project_xx@release` and `aarch64-linux@project_xx@debug` simultaneously without interference. Switch with `celer configure --project=project_xx --build-type=debug`.
+Everything installed lives under a path that already carries the three dimensions:
 
-No naming conventions or profile files needed for isolation — the directory structure itself is the isolation boundary, visible at a glance, impossible to confuse.
+```text
+installed/
+  x86_64-linux-ubuntu-22.04-gcc-11.5.0/
+    project_a/release/...
+    project_a/debug/...
+  aarch64-linux-ubuntu-22.04-gcc-11.5.0/
+    project_a/release/...
+```
 
-### 4. Project-Level Port Override + Vendor Directory
+Switch with:
 
-Projects can place their own ports in `conf/projects/<proj>/ports/` to override versions from the global ports repository. Third-party and project-owned ports are physically separated — clear at a glance. Three lookup locations are supported (project top-level → project vendor → global ports), with conflict reporting for same-named ports.
+```bash
+celer configure --project=project_a
+celer configure --platform=aarch64-linux-ubuntu-22.04-gcc-11.5.0
+```
 
-This makes "customizing a third-party library's build options for a specific project" trivial — drop a port.toml in the project vendor directory without affecting the global repository or polluting other projects.
+No profiles and no naming conventions: two targets coexist on one machine without leaking into each other.
 
-### 5. Native Cross-Compilation Support
+See [Platform configuration](./base_practice_platform.md).
 
-Platform configuration (`conf/platforms/*.toml`) defines toolchain, sysroot, and rootfs. `celer configure --platform=aarch64-linux-xxx` sets everything up. Built-in toolchain file generation and cross-compiler auto-detection.
+### 3. Reproducible by construction: meta → hash
 
-All cross-compilation complexity (toolchain paths, sysroot, ABI compatibility, environment variables) is consolidated into one TOML file — no need to assemble toolchains, profiles, or triplets manually.
+Every build records `meta`, a text description of **everything that can change the result**. `sha256(meta)` is the cache key:
 
-### 6. Precise Cache Management — Meta-Driven Cache Key
-
-One of the biggest pain points in C/C++ projects is slow compilation. Maximizing cache utilization is a core design goal of Celer.
-
-Every library compiled through Celer records its build environment, commit hash, dependency information, and dependency commit hashes. These are combined into a single hash used to find matching cache. When a transitive dependency's hash changes, dependent libraries are automatically recompiled.
-
-Celer computes **meta** — a metadata string containing **every factor that influences the compiled result** — and uses `sha256(meta)` as the cache key. Meta is collected automatically and recursively:
-
-| Factor | Description |
+| Factor | Included |
 | --- | --- |
-| **Full port.toml content** | url, ref, checksum, patches, build_options, envs, dependencies... |
-| **Transitive deps' port.toml** | Recursively expanded — any dependency change at any depth affects the hash |
-| **Exact commit hash** | Resolved from git, not the ref name (same branch, different commit = different artifact) |
-| **Platform toolchain config** | compiler, sysroot, flags... |
-| **Build type** | release / debug / relwithdebinfo... |
-| **Build tool versions** | cmake version, ninja version... |
+| `port.toml` content | url, ref, checksum, patches, options, envs, dependencies |
+| Transitive dependencies | expanded recursively — a change at any depth changes the hash |
+| Exact commit | resolved from git, not the ref name |
+| Platform toolchain | compiler, sysroot, flags |
+| Build type | release / debug / relwithdebinfo |
+| Build tool versions | cmake, ninja, ... |
 
-**Any one of these changes → meta changes → hash changes → cache automatically misses** — zero false-hit risk, with no manual declaration required.
+Any change means a new hash and a cache miss — no manual declaration and no false hits.
 
-On cache restore, Celer also verifies that the `.meta` file content has not been tampered with (`sha256(meta file content) == buildhash`), ensuring the cache cannot be silently corrupted.
+On restore, Celer also verifies that `sha256(meta file)` equals the build hash, so a tampered or corrupted cache is rejected instead of silently used.
 
-### 7. Non-Intrusive — No Need to Adapt Business Code to the Package Manager
+### 4. Delivery is one command
 
-Business code does not need to modify CMakeLists.txt to accommodate Celer. Celer injects paths through toolchain file + environment variables, and `find_package` naturally finds dependencies. Business CMake is written just like any normal CMake project.
+```bash
+celer deploy                        # build and install everything the project needs
+celer deploy --snapshot=env.json    # export the exact environment for replay
+celer deploy --export-dag=dag.json  # export the build schedule for distributed builds
+```
 
-This means existing projects can adopt Celer without restructuring their CMake — set `CMAKE_TOOLCHAIN_FILE` to point at Celer's generated file, and existing build flows work immediately.
+`--snapshot` records the ports and revisions, so the same environment can be replayed on another machine.
 
-### 8. Multi-Level Cache System — From Build Tools to Build Artifacts
+`--export-dag` is for **distributed builds**: the schedule names one job per port and carries the dependency edges between them. A CI system (a Jenkins template is included) turns those nodes into parallel jobs. Each worker runs `celer install --apply-dag=dag.json <name@version>` for its node, and a final `celer deploy --apply-dag=dag.json` collects every node's artifact from pkgcache. One build, many machines.
 
-To make Celer usable as a daily development tool for real projects, Celer provides a multi-level cache system:
+## 🧱 Multi-level cache
 
-| Cache Level | Description |
+| Level | What it stores |
 | --- | --- |
-| **Build tool cache** | cmake, msys2, ninja, git and other build tools are auto-downloaded and cached — no manual setup needed |
-| **Source repository cache** | Clone results from GitHub and other external repos are cached on the LAN — unstable external networks don't block builds |
-| **Artifact cache (pkgcache)** | Meta-hash-based build artifact cache with NFS sharing support for team-wide reuse |
-| **Developer local cache (devcache)** | devDep/hostDep build artifacts cached in `~/.celer`, reused across workspaces without polluting the shared cache |
+| Build tools | cmake, ninja, git, msys2 — downloaded and cached automatically |
+| Source repos | clones of GitHub and other remotes, shared on the LAN |
+| Artifacts (pkgcache) | meta-hash keyed packages, shared through a filesystem (FS) or MinIO backend |
+| Dev artifacts (devcache) | devDep/hostDep builds in `~/celer/<host>-dev`, reused across workspaces |
 
-By configuring pkgcache for LAN sharing, after one team member's initial build, subsequent members pull caches directly from the LAN — eliminating repeated compilation and external network downloads.
+See [PkgCache](./base_practice_pkgcache.md).
 
----
+## 🎯 Who Celer is for
 
-## 🚀 Who Celer Is For
-
-Celer is designed for teams that need:
-- Frequent integration of both third-party libraries and internally developed shared libraries
-- Enterprise-grade dependency management across multiple platforms and sub-projects
-- Fast, reproducible builds
-- A shift from experience-driven dependency handling to an engineering workflow
+- Teams that integrate third-party and in-house libraries every week
+- Products that ship to several platforms and sub-projects
+- CI that must rebuild the same result, not "works on my machine"
 
 [Get Started →](./quick_start.md) | [Back to README →](../../README.md)

@@ -2,11 +2,13 @@
 
 # Celer
 
-A lightweight, non-intrusive C/C++ package manager for engineering delivery, aimed at CMake-first projects.
+**C/C++ package management + build-environment orchestration: don't change your project, ship cross-compilation as a toolchain file.**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Go Report Card](https://goreportcard.com/badge/github.com/celer-pkg/celer)](https://goreportcard.com/report/github.com/celer-pkg/celer)
 [![GitHub release](https://img.shields.io/github/release/celer-pkg/celer.svg)](https://github.com/celer-pkg/celer/releases)
+[![CI](https://github.com/celer-pkg/celer/actions/workflows/general-test.yml/badge.svg)](https://github.com/celer-pkg/celer/actions/workflows/general-test.yml)
+[![Go Report Card](https://goreportcard.com/badge/github.com/celer-pkg/celer)](https://goreportcard.com/report/github.com/celer-pkg/celer)
+[![Ports](https://img.shields.io/badge/ports-400%2B-blue)](https://github.com/celer-pkg/ports)
 
 [English](../../README.md) | [🌍 中文](../zh-CN/README.md)
 
@@ -14,76 +16,106 @@ A lightweight, non-intrusive C/C++ package manager for engineering delivery, aim
 
 ---
 
-Celer installs, builds, and caches C/C++ libraries — isolated by platform × project × build type.  
-The same libraries can be built for Windows MSVC, Linux aarch64, and QNX without versions leaking across targets.  
-Your CMake project stays unchanged. Celer generates a `toolchain_file.cmake` outside the tree and injects the toolchain, dependencies, and flags. Hand that file to a teammate or CI and the build environment goes with it.
+**Celer is not a build system.** Your ports keep using their own CMake, Meson, Makefiles, Bazel, B2, GYP or QMake; Celer manages what surrounds them: dependency versions, platform × project isolation, toolchains, caches and delivery.
+
+The same libraries can be built for Windows MSVC, Linux aarch64 and QNX without versions leaking across targets. Your CMake project stays unchanged: Celer generates a `toolchain_file.cmake` outside the tree and injects the toolchain, dependencies and flags. Hand that file to a teammate or CI and the build environment goes with it.
 
 ## 🚀 30-second start
 
-Download a binary from [Releases](https://github.com/celer-pkg/celer/releases), or `git clone` and `go build`.
-
 ```bash
+# Linux/macOS: one-line install, or grab a binary from Releases
+go install github.com/celer-pkg/celer@latest
+
 # Example config repo — swap in your team's conf
 celer init --url=https://github.com/celer-pkg/celer-conf.git
 
 # Pick a platform and project (one platform.toml = toolchain + sysroot)
 celer configure --platform=x86_64-linux-ubuntu-22.04-gcc-11.5.0
-celer configure --project=project_test_01
+celer configure --project=my_first_project
 
-# Install a dependency, switch to aarch64 / Windows / QNX by changing --platform
 celer install glog@0.6.0
 ```
 
-Then in your own project:
+```powershell
+# Windows
+go install github.com/celer-pkg/celer@latest
+celer init --url=https://github.com/celer-pkg/celer-conf.git
+celer configure --platform=x86_64-windows-msvc-community-14
+celer install glog@0.6.0
+```
+
+Then, in your own project:
 
 ```bash
-cmake -B build -DCMAKE_TOOLCHAIN_FILE=<toolchain_file.cmake from Celer>
+cmake -B build -DCMAKE_TOOLCHAIN_FILE=$PWD/toolchain_file.cmake
 cmake --build build
 ```
 
 📖 [Full quick start](./quick_start.md) · [Why Celer?](./why_celer.md)
 
-## 🧩 VS Code extension
+## 👀 What it looks like
 
-Recommended: [celer-vscode](https://github.com/celer-pkg/celer-vscode)，then you can use celer graphically.
+![Celer install demo](../assets/workflow.gif)
+
+Switch `--platform` and the next install builds a separate copy — no flags, no profiles, no scripts.
+
+## 🧩 Adding a library is a TOML file, not a recipe
+
+A port is a handful of declarative lines; Celer drives the project's own build system for you:
+
+```toml
+[package]
+  url = "https://github.com/google/glog.git"
+  ref = "v0.6.0"
+
+[[build_configs]]
+  build_system = "cmake"
+  dependencies = ["gflags@2.2.2"]
+  options = ["-DBUILD_TESTING=OFF"]
+```
+
+The recipe stays declarative — no script to maintain, no build DSL to learn.
 
 ## 💡 Non-intrusive: the project does not change
 
 ![workflow](../assets/workflow.svg)
 
-Dependencies, platforms, and compiler flags live in Celer's conf — not in your application repo.
+Dependencies, platforms and compiler flags live in Celer's conf — not in your application repo.
 
 - Keep your existing CMake layout; no recipe rewrite for the package manager
 - Switch targets by swapping a `platform.toml`, not rewriting CLI flags and profiles
-- The generated toolchain file travels on its own — CI, handoff, and bug reproduction use the same file
+- The generated toolchain file travels on its own — CI, handoff and bug reproduction use the same file
 
 ## 🎯 Who this is for
 
-- You ship one product across **Windows / Linux / embedded** with **MSVC, GCC, and Clang**
-- You need a **reproducible build** for teammates or CI, not "works on my machine"
-- You distribute **private binaries** or run an internal artifact store
-- Several projects share a machine and you are done with dependency versions colliding
-
-If you only want a few open-source libraries on a laptop, [Conan](https://conan.io) / [vcpkg](https://vcpkg.io) / [XMake](https://xmake.io) are ready-made. Celer is for teams that put **cross-compilation, isolation, and delivery** first.
+- One product runs on **Windows, Linux and embedded devices**, built with **MSVC, GCC or Clang**
+- Teammates and CI get the **same build**, not "works on my machine"
+- You share **private libraries** within your team
+- **Many projects** share one machine without fighting over dependency versions
 
 ## 🌟 What you get
 
 | When you need… | What Celer does |
 | --- | --- |
-| **Cross-compile** | One `platform.toml` holds toolchain, sysroot, and env vars — ARM / x86 / QNX / Windows / Linux |
-| **Isolation** | Isolate versions, macros, and CMake vars by platform × project × build type |
-| **Build systems** | CMake, Makefiles, Meson, B2, QMake, Bazel, GYP |
-| **Private artifacts** | Hash-based artifact cache shared by the team and CI |
-| **Git access** | Git repos of third-party libraries and tools you already fetched are cached |
-| **Reproducible CI** | Export a workspace snapshot; the same config enters the pipeline |
-| **Distributed builds** | `--export-dag` splits it into one job per port, wired by dependency edges; the shared pkgcache carries the artifacts |
+| **Cross-compile** | One [`platform.toml`](./base_practice_platform.md) holds toolchain, sysroot and env vars — ARM / x86 / QNX / Windows / Linux |
+| **Isolation** | Isolate versions, macros and CMake vars by platform × project × build type ([project](./base_practice_project.md)) |
+| **Build systems** | [CMake, Makefiles, Meson, B2, QMake, Bazel, GYP, custom recipes](./base_practice_port.md) |
+| **Onboard a new library** | One [`port.toml`](./base_practice_port.md): url, ref, build_system, options, patches — no recipe code |
+| **Private artifacts** | Hash-based artifact cache shared by the team and CI ([pkgcache](./base_practice_pkgcache_artifacts.md)) |
+| **Git access** | Repos of third-party libraries and tools you already fetched are cached ([repo cache](./base_practice_pkgcache_repos.md)) |
+| **Reproducible CI** | Export a workspace snapshot; the same config enters the pipeline ([deploy](./cmd_deploy_snapshot.md)) |
+| **Distributed builds** | `--export-dag` splits it into one job per port, wired by dependency edges; `--apply-dag` collects the artifacts back from the shared pkgcache ([Jenkins](../../deploy/jenkins/README.md)) |
 
 MSVC / Clang / GCC are ready on Windows and Linux; macOS is still in progress. Additional targets (including QNX) are defined as platform configs.
+
+## 🧩 VS Code extension
+
+Recommended: [celer-vscode](https://github.com/celer-pkg/celer-vscode) — use Celer graphically.
 
 ## 📚 Documentation
 
 **Get started in 5 minutes:**
-- [Quick Start Guide](./quick_start.md) · [Init a Workspace](./quick_start.md#3-setup-conf)
+- [Quick Start Guide](./quick_start.md) · [Init a Workspace](./quick_start.md#initialize-conf)
 - [Create a Platform / Project / Port](./cmd_create.md)
 - [Install a Library](./cmd_install.md) · [Deploy](./cmd_deploy.md)
 
