@@ -224,11 +224,7 @@ func (m Minio) uploadFile(filePath, objectName, displayName string) error {
 		return err
 	}
 
-	title := fmt.Sprintf("uploading '%s'", displayName)
-	completed := func(formattedTimeCost, formattedSize string) {
-		logger.NewProgressTask(logger.OpStore, displayName).Complete("", formattedSize, formattedTimeCost)
-	}
-	progress := fileio.NewProgressBar(title, fileStat.Size(), completed)
+	progress := logger.NewProgressBar(logger.OpStore, displayName, fileStat.Size())
 	if _, err := m.putObject(filePath, objectName, &progressHook{writer: progress}); err != nil {
 		return err
 	}
@@ -263,12 +259,7 @@ func (m Minio) downloadFile(dstDir, objectName, displayName string) (string, err
 		return "", fmt.Errorf("failed to get object info '%s' -> %w", objectName, err)
 	}
 
-	title := fmt.Sprintf("downloading '%s'", displayName)
-	completed := func(formattedTimeCost, formattedSize string) {
-		logger.NewProgressTask(logger.OpRestore, displayName).
-			Complete("", formattedSize, formattedTimeCost)
-	}
-	progress := fileio.NewProgressBar(title, objInfo.Size, completed)
+	progress := logger.NewProgressBar(logger.OpRestore, displayName, objInfo.Size)
 	if _, err := io.Copy(io.MultiWriter(localFile, progress), object); err != nil {
 		return "", fmt.Errorf("failed to download '%s' -> %w", objectName, err)
 	}

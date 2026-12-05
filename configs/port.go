@@ -519,7 +519,7 @@ func (p Port) validate() error {
 		!strings.HasPrefix(p.Package.Url, "file:///") &&
 		!strings.HasSuffix(p.Package.Url, ".git") &&
 		strings.TrimSpace(p.Package.Checksum) == "" {
-		return fmt.Errorf("missing checksum for %s: add a sha-256 checksum to [package] or the matched prebuilt build_config", p.NameVersion())
+		return fmt.Errorf("missing checksum for %s: add a sha-256 checksum to [package] or the matched [build_config]", p.NameVersion())
 	}
 
 	for _, config := range p.BuildConfigs {

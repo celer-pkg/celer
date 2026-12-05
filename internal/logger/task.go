@@ -63,7 +63,7 @@ func NewProgressTask(op Op, name string) *Task {
 // archive is an optional extra column; omit it (or pass name) when the second
 // column already is the archive name.
 func (t *Task) Complete(archive, size, elapsed string) {
-	t.complete(transferDetail(t.name, archive, size, elapsed))
+	t.Completed(transferDetail(t.name, archive, size, elapsed))
 }
 
 // Start runs fn while showing dest in the detail column, then marks the line
@@ -76,22 +76,22 @@ func (t *Task) Start(dest string, fn func() error) error {
 // complete. On failure the in-progress line is ended (callers print the real
 // error separately) and fn's error is returned unchanged.
 func (t *Task) Run(detail string, fn func() error) error {
-	t.start(detail)
+	t.Progress(detail)
 	if err := fn(); err != nil {
 		PrintInline(Hint, "\n")
 		return err
 	}
-	t.complete(detail)
+	t.Completed(detail)
 	return nil
 }
 
-// start prints an in-progress line (overwritten by complete).
-func (t *Task) start(detail string) {
+// Progress updates the in-progress line with detail (e.g. a transfer bar).
+func (t *Task) Progress(detail string) {
 	PrintInline(Hint, "%s", t.format(false, detail))
 }
 
-// complete prints the success line and ends the current in-progress line.
-func (t *Task) complete(detail string) {
+// Completed prints the success line and ends the current in-progress line.
+func (t *Task) Completed(detail string) {
 	PrintInline(Pass, "%s\n", t.format(true, detail))
 }
 
@@ -100,7 +100,7 @@ func (t *Task) format(done bool, detail string) string {
 	if tagStyle == nil {
 		tagStyle = Summary
 	}
-	icon := tagStyle.Apply("[·]")
+	icon := tagStyle.Apply("[-]")
 	if done {
 		icon = tagStyle.Apply("[✔]")
 	}

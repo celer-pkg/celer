@@ -40,11 +40,8 @@ func (f FileSystem) uploadFile(filePath, remotePath, sha256, displayName string)
 		return fmt.Errorf("failed to get file info for '%s' -> %w", filePath, err)
 	}
 
-	title := fmt.Sprintf("uploading '%s'", displayName)
-	completed := func(formattedTimeCost, formattedSize string) {
-		logger.NewProgressTask(logger.OpStore, displayName).Complete("", formattedSize, formattedTimeCost)
-	}
-	return f.doUploadFile(filePath, remotePath, sha256, fileio.NewProgressBar(title, srcInfo.Size(), completed))
+	storeProgress := logger.NewProgressBar(logger.OpStore, displayName, srcInfo.Size())
+	return f.doUploadFile(filePath, remotePath, sha256, storeProgress)
 }
 
 // uploadSilent uploads filePath to remotePath without any progress output.
@@ -73,10 +70,7 @@ func (f FileSystem) downloadFile(dstDir, remotePath, displayName string) (string
 	}
 	defer remoteFile.Close()
 
-	completed := func(formattedTimeCost, formattedSize string) {
-		logger.NewProgressTask(logger.OpRestore, displayName).Complete("", formattedSize, formattedTimeCost)
-	}
-	progress := fileio.NewProgressBar(fmt.Sprintf("downloading '%s'", displayName), srcInfo.Size(), completed)
+	progress := logger.NewProgressBar(logger.OpRestore, displayName, srcInfo.Size())
 	if _, err := io.Copy(io.MultiWriter(localFile, progress), remoteFile); err != nil {
 		return "", fmt.Errorf("failed to download '%s' -> %w", remotePath, err)
 	}
