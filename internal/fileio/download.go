@@ -146,11 +146,7 @@ func (d downloader) startOnce(httpClient *http.Client, userAgent string) (downlo
 	}
 
 	// Copy to local file with progress.
-	completed := func(formattedTimeCost, formattedSize string) {
-		logger.NewProgressTask(logger.OpDownload, d.archive).
-			Complete("", formattedSize, formattedTimeCost)
-	}
-	progress := NewProgressBar("download: "+fileName, resp.ContentLength, completed)
+	progress := logger.NewProgressBar(logger.OpDownload, d.archive, resp.ContentLength)
 	if _, err := io.Copy(io.MultiWriter(file, progress), resp.Body); err != nil {
 		file.Close()
 		return "", err

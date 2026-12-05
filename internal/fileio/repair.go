@@ -122,7 +122,7 @@ func (r *Repair) handleRemoteURL(ctx context.Context) error {
 				return fmt.Errorf("failed to compute sha-256 for %s -> %w", fileName, err)
 			}
 			if localSha256 != r.sha256 {
-				return fmt.Errorf("sha-256 mismatch for %s: configured %s, downloaded %s", fileName, r.sha256, localSha256)
+				return fmt.Errorf("sha-256 mismatch for %s:\n    expected:\t%s\n    got:\t%s", fileName, localSha256, r.sha256)
 			}
 		}
 
