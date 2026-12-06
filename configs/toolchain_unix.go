@@ -144,7 +144,7 @@ func (t *Toolchain) Validate() error {
 		return fmt.Errorf("toolchain.url of %s is not exist", t.Url)
 	}
 
-	return nil
+	return t.validateCMakeVars()
 }
 
 func (t *Toolchain) CheckAndRepair() error {
