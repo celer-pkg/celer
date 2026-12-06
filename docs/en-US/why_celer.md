@@ -21,7 +21,7 @@ A library is described with `port.toml`: url, ref, build system, options, patche
 
 No recipe code and no build DSL to learn. The project keeps using its own CMake, Meson or Makefiles; Celer drives the configure, build and install steps. Adding or changing a library is a config edit, not a programming task.
 
-See [Port configuration](./base_practice_port.md) for the full schema.
+See [Port configuration](./best_practice_port.md) for the full schema.
 
 ### 2. Platform × project × build type isolation
 
@@ -45,7 +45,7 @@ celer configure --platform=aarch64-linux-ubuntu-22.04-gcc-11.5.0
 
 No profiles and no naming conventions: two targets coexist on one machine without leaking into each other.
 
-See [Platform configuration](./base_practice_platform.md).
+See [Platform configuration](./best_practice_platform.md).
 
 ### 3. Reproducible by construction: meta → hash
 
@@ -85,7 +85,7 @@ celer deploy --export-dag=dag.json  # export the build schedule for distributed 
 | Artifacts (pkgcache) | meta-hash keyed packages, shared through a filesystem (FS) or MinIO backend |
 | Dev artifacts (devcache) | devDep/hostDep builds in `~/celer/<host>-dev`, reused across workspaces |
 
-See [PkgCache](./base_practice_pkgcache.md).
+See [PkgCache](./best_practice_pkgcache.md).
 
 ## 🎯 Who Celer is for
 

@@ -1,42 +1,29 @@
-# Create Command
+# Create
 
-The `create` command create a new draft platform, project, or port configuration.
+Scaffold a platform, project or port configuration.
 
 ## Command Syntax
 
 ```shell
-celer create [flags]
+celer create --platform=<name> | --project=<name> | --port=<name@version>
 ```
 
 ## Important Behavior
 
-- You must provide exactly one of `--platform`, `--project`, or `--port`.
-- These three flags are mutually exclusive.
-- `--port` must use `name@version` format.
+- The three options are mutually exclusive; exactly one is required.
 
 ## Command Options
 
-| Option     | Type   | Description                      |
-|------------|--------|----------------------------------|
-| --platform | string | Create a platform configuration  |
-| --project  | string | Create a project configuration   |
-| --port     | string | Create a port configuration      |
+| Option | Description |
+| --- | --- |
+| `--platform` | create a platform config |
+| `--project` | create a project config |
+| `--port` | create a port, `name@version` |
 
 ## Common Examples
 
 ```shell
-# Create a platform
-celer create --platform=x86_64-linux-custom
-
-# Create a project
-celer create --project=my_project
-
-# Create a port
-celer create --port=opencv@4.11.0
+celer create --platform windows-x86_64-msvc
+celer create --project my_first_project
+celer create --port opencv@4.8.0
 ```
-
-## Validation Rules
-
-- `--platform`: cannot be empty and cannot contain spaces.
-- `--project`: cannot be empty.
-- `--port`: must be `name@version` and both name/version must be non-empty.

@@ -1,6 +1,6 @@
-# Autoremove Command
+# Autoremove
 
-The `autoremove` command removes libraries that are not required by the current project dependencies.
+Remove installed and cached packages the current project does not need.
 
 ## Command Syntax
 
@@ -10,39 +10,23 @@ celer autoremove [flags]
 
 ## Important Behavior
 
-- The command compares currently required packages vs installed/cached packages.
-- Keep the libraries specified in the current project toml configuration and their sub-dependencies.
-- Keep build-time library dependencies and their sub-dependencies.
-- Unused runtime and dev packages are removed.
-- It works against the current workspace context (`platform`, `project`, `build_type` in `celer.toml`).
+- Keep `ports` in `project.toml` with their dependency tree; keep `dev_dependencies` with their host dependencies.
+- Runtime scope is the current `platform` / `project` / `build_type`; dev packages use `<host>-dev`; other projects are untouched.
+- Detection merges `installed/infos/traces/...` with `packages/...`; cached packages are included, so `--purge` still cleans leftovers after a trace is removed.
+- If the port no longer exists, the whole `buildtrees/<name@version>` is removed.
 
 ## Command Options
 
-| Option        | Short | Type    | Description                                           |
-|---------------|-------|---------|-------------------------------------------------------|
-| --purge       | -p    | boolean | Also remove cached package files/directories          |
-| --build-cache | -c    | boolean | Also remove build cache of removed packages           |
+| Option | Description |
+| --- | --- |
+| `-p, --purge` | also remove cached packages (dev included) |
+| `-c, --build-cache` | also remove build dir and logs |
 
 ## Common Examples
 
 ```shell
-# Remove unused installed packages
 celer autoremove
-
-# Also remove cached package files
-celer autoremove --purge
-
-# Also remove build cache
-celer autoremove --build-cache
-
-# Remove installed packages, cache files, and build cache
-celer autoremove --purge --build-cache
+celer autoremove -p
+celer autoremove -c
+celer autoremove -p -c
 ```
-
-## Detection Scope
-
-- Installed traces: `installed/celer/trace/<platform>/<project>/<build_type>/<nameVersion>.trace`
-- Cached package folders: `packages/<platform>/<project>/<build_type>/<nameVersion>`
-
-Because cached package folders are part of detection, running `celer autoremove --purge`
-later can still remove stale package files even if an earlier run already removed trace data.

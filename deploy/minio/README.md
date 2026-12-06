@@ -1,10 +1,11 @@
 # MinIO provisioning for celer pkgcache
 
-celer uses the MinIO bucket `celer-cache` as an **append-only** cache: it lists,
-downloads, uploads and overwrites objects, but it never deletes one. The client
-exposes no delete operation at all (see
-[`pkgcache/minio`](../../pkgcache/minio/minio_cache.go)), and the rule can be
-enforced server-side by the credentials celer runs with.
+celer uses the MinIO bucket `celer-cache` as a shared cache: it lists,
+downloads, uploads and overwrites objects. The only delete path is artifact
+pruning under `artifacts-*` when `pkgcache.keep_artifact_count` is configured
+(see [`pkgcache/minio`](../../pkgcache/minio/minio.go)); `repos/`, `downloads/`
+and `clients/` are never deleted. The rule can be enforced server-side by the
+credentials celer runs with.
 
 Server-side enforcement is a deployment concern, not a celer feature, so the
 pieces an administrator needs live here instead of inside the binary:
@@ -56,7 +57,7 @@ Flags: `--host`, `--admin-user`, `--admin-password`, `--runtime-access-key`
 | Object | Role |
 |--------|------|
 | bucket `celer-cache` | created without object locking, so celer can prune expired artifacts |
-| policy from `celer-minio-policy.json` | read + upload, delete denied |
+| policy from `celer-minio-policy.json` | read + upload; delete only under `artifacts-*/` |
 | access key `celer-pkgcache` | a MinIO user (a user *is* an access key/secret pair), with the policy attached |
 
 The credential is a plain MinIO user, so it lives under *Identity → Users → celer*.
@@ -104,24 +105,25 @@ locking cannot be un-locked in place: re-create it to let celer reclaim space.
 # the access key and the policy attached to it
 mc admin user info <alias> celer-pkgcache
 
-# with the runtime key: upload works, delete is denied
+# with the runtime key: upload works, deletes are limited to artifacts-*
 mc alias set celer-runtime http://minio.example.com:9000 <access-key> <secret-key>
 mc cp ./some.tar.gz celer-runtime/celer-cache/artifacts-v0.2.x/
-mc rm celer-runtime/celer-cache/artifacts-v0.2.x/some.tar.gz   # expected: Access Denied
+mc rm celer-runtime/celer-cache/repos/x264/x264@stable.tar.gz   # expected: Access Denied
 ```
 
-## Deleting objects (administrator only)
+## Deleting objects
 
-Nothing in celer deletes cache entries. When an object really must go, an
-administrator removes it manually, e.g. in the MinIO console, or:
+Celer deletes only expired artifacts under `artifacts-*/` when
+`pkgcache.keep_artifact_count` is set; everything else is administrator-only.
+To remove an object manually, use the MinIO console or:
 
 ```bash
 mc rm --recursive --force --dangerous <alias>/celer-cache/artifacts-v0.2.x/<platform>/<project>/<build-type>/<name@version>/
 ```
 
-Because the bucket is versioned, overwriting an entry keeps the previous version
-until an administrator prunes it with `mc rm --versions` or a lifecycle rule
-applied by an administrator.
+The bucket is not versioned (the policy also denies `PutBucketVersioning`), so
+overwriting an object replaces it; retention is controlled by celer's artifact
+pruning and by administrator cleanup.
 
 ## Notes
 

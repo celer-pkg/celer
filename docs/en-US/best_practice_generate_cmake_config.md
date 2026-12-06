@@ -59,7 +59,7 @@ The simplest form — namespace only, library filenames are auto-detected from `
 namespace = "x264"
 ```
 
-> 💡 **Auto-Detect**: When `filename` / `filenames` is omitted and no `components` are defined, celer automatically scans the installed `lib/` directory for library files (`.a`, `.lib`, `.so*`, `.dylib`). DLLs under `bin/` are runtime dependencies and excluded from the link list.
+> 💡 **Auto-Detect**: When `filenames` is empty and no `components` are defined, celer automatically scans the installed `lib/` directory for library files (`.a`, `.lib`, `.so*`, `.dylib`). DLLs under `bin/` are runtime dependencies and excluded from the link list. Setting only `filename` does not disable the scan; use `filenames` for precise control.
 
 #### Step 3: Explicit Filenames (Optional)
 
@@ -69,10 +69,10 @@ You can explicitly list the library files if needed:
 namespace = "x264"
 
 [linux]
-filename = "libx264.a"
+filenames = ["libx264.a"]
 
 [windows]
-filename = "libx264.lib"
+filenames = ["libx264.lib"]
 ```
 
 Or list multiple files:
@@ -91,9 +91,9 @@ filenames = ["zlib.lib"]
 
 | Field | Description | Required |
 |-------|-------------|----------|
-| `namespace` | CMake namespace and config file prefix | No — defaults to library name |
-| `filename` | Single library filename | No — auto-detects from `lib/` |
-| `filenames` | Multiple library filenames | No — auto-detects from `lib/` |
+| `namespace` | CMake target namespace. The config-file prefix and `find_package` name use the **port name**, not this value | No — defaults to the port name |
+| `filename` | Single library filename | No — can be overridden by auto-detect |
+| `filenames` | Multiple library filenames | No — disables auto-detect |
 
 #### Step 4: Generated Files
 
@@ -173,16 +173,16 @@ namespace = "FFmpeg"
 #### Step 3: Generated Files
 
 ```
-lib/cmake/FFmpeg/
-├── FFmpegConfig.cmake
-├── FFmpegConfigVersion.cmake
-└── FFmpegTargets.cmake
+lib/cmake/ffmpeg/
+├── ffmpegConfig.cmake
+├── ffmpegConfigVersion.cmake
+└── ffmpegTargets.cmake
 ```
 
 #### Step 4: Use in Your Project
 
 ```cmake
-find_package(FFmpeg REQUIRED)
+find_package(ffmpeg REQUIRED)
 target_link_libraries(${PROJECT_NAME} PRIVATE
   FFmpeg::avutil
   FFmpeg::avcodec
@@ -200,12 +200,12 @@ CMake config generation works with **all** build systems. celer generates the co
 
 | Build System | When Config is Generated |
 |-------------|--------------------------|
-| `prebuilt`  | During configure phase (uses `RepoDir`) |
-| `makefiles`, `cmake`, `meson`, `b2`, `gyp`, `qmake`, `bazel`, `custom` | After install (uses `PackageDir`) |
+| `prebuilt` | During fetch (uses `RepoDir`); **no auto-scan**, so `filenames` or `components` are required |
+| `cmake`, `makefiles`, `meson`, `b2`, `gyp`, `qmake`, `bazel`, `pip`, `nobuild`, `custom` | After install (uses `PackageDir`) |
 
 ### Auto-Detect Logic
 
-When `cmake_config.toml` has no `filename` / `filenames` and no `components`:
+When `cmake_config.toml` has no `filenames` and no `components`:
 
 1. Scan `PackageDir/lib/` for `.a`, `.lib`, `.so`, `.so.*`, `.dylib`
 2. Namespace defaults to the library name from `port.toml`

@@ -1,65 +1,29 @@
-# Deploy snapshot (`deploy --snapshot`)
+# Deploy Snapshot
 
-`deploy --snapshot` runs normal deployment, then exports a reproducible workspace snapshot.
+`celer deploy --snapshot=<dir>` exports a reproducible snapshot after a successful deploy.
 
 ## Command Syntax
 
 ```shell
-celer deploy --snapshot=<snapshot_dir>
+celer deploy --snapshot=<dir> [flags]
 ```
 
 ## Important Behavior
 
-- Export snapshot starts only after deployment succeeds.
-- Existing snapshot directory is removed and recreated.
-- Snapshot contains fixed dependency checksums for reproducibility.
+- Exports only after a successful deploy; the target directory is cleared first.
+- Ports get pinned checksums: git uses the local commit, archives use `sha256`; private repos can pin `package.checksum`.
+- Contents: `ports/`, `conf/` (without `.git`), `celer.toml`, `toolchain_file.cmake`, `snapshot.md`, and the current celer binary.
 
-## Exported Content
+## Command Options
 
-- `ports/`: used ports with matched build config and fixed checksum
-- `conf/`: workspace conf directory (`.git` excluded)
-- `celer.toml`
-- `toolchain_file.cmake`
-- `snapshot.md`
-- current `celer` executable
-
-## Checksum Rules
-
-- Git URL (`*.git`): read the actual local commit hash from cloned source as the checksum.
-- Private repo with fixed `package.checksum`: use that fixed checksum.
-- Archive URL (`.zip/.tar...`): use `sha256` as the checksum.
+| Option | Description |
+| --- | --- |
+| `--snapshot=<dir>` | snapshot output directory |
+| `-f, --force` | ignore installed packages and redeploy |
 
 ## Common Examples
 
 ```shell
-# Deploy and export snapshot
 celer deploy --snapshot=snapshots/2026-02-21
-
-# Deploy with force and export
 celer deploy --force --snapshot=snapshots/rebuild
-```
-
-## Notes
-
-- Export snapshot requires `toolchain_file.cmake` to exist (normally produced by successful deploy).
-- If deployment fails, exporting snapshot is not executed.
-
-## Sample Snapshot Output
-
-```md
-# Build snapshot
-
-## Build environment
-
-- deployed at: 2026-05-31T11:20:42.175732704+08:00
-- celer version: v0.0.0
-- platform: aarch64-linux-ubuntu-22.04-gcc-11.5.0
-- project: project_test_01
-
-## Resolved commits
-
-| Name@Version | Type | URL | Ref | Resolved |
-|---|---|---|---|---|
-| opencv@4.11.0 | git | https://github.com/opencv/opencv.git | 4.11.0 | 1d3b34ddd080bbf3e3d3cec58e11038fca21dcfe |
-| ffmpeg@5.1.6 | archive | https://ffmpeg.org/releases/ffmpeg-5.1.6.tar.xz | 5.1.6 | - |
 ```

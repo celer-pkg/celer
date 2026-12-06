@@ -97,12 +97,12 @@ Dependencies, platforms and compiler flags live in Celer's conf — not in your 
 
 | When you need… | What Celer does |
 | --- | --- |
-| **Cross-compile** | One [`platform.toml`](./base_practice_platform.md) holds toolchain, sysroot and env vars — ARM / x86 / QNX / Windows / Linux |
-| **Isolation** | Isolate versions, macros and CMake vars by platform × project × build type ([project](./base_practice_project.md)) |
-| **Build systems** | [CMake, Makefiles, Meson, B2, QMake, Bazel, GYP, custom recipes](./base_practice_port.md) |
-| **Onboard a new library** | One [`port.toml`](./base_practice_port.md): url, ref, build_system, options, patches — no recipe code |
-| **Private artifacts** | Hash-based artifact cache shared by the team and CI ([pkgcache](./base_practice_pkgcache_artifacts.md)) |
-| **Git access** | Repos of third-party libraries and tools you already fetched are cached ([repo cache](./base_practice_pkgcache_repos.md)) |
+| **Cross-compile** | One [`platform.toml`](./best_practice_platform.md) holds toolchain, sysroot and env vars — ARM / x86 / QNX / Windows / Linux |
+| **Isolation** | Isolate versions, macros and CMake vars by platform × project × build type ([project](./best_practice_project.md)) |
+| **Build systems** | [CMake, Makefiles, Meson, B2, QMake, Bazel, GYP, custom recipes](./best_practice_port.md) |
+| **Onboard a new library** | One [`port.toml`](./best_practice_port.md): url, ref, build_system, options, patches — no recipe code |
+| **Private artifacts** | Hash-based artifact cache shared by the team and CI ([pkgcache](./best_practice_pkgcache_artifacts.md)) |
+| **Git access** | Repos of third-party libraries and tools you already fetched are cached ([repo cache](./best_practice_pkgcache_repos.md)) |
 | **Reproducible CI** | Export a workspace snapshot; the same config enters the pipeline ([deploy](./cmd_deploy_snapshot.md)) |
 | **Distributed builds** | `--export-dag` splits it into one job per port, wired by dependency edges; `--apply-dag` collects the artifacts back from the shared pkgcache ([Jenkins](../../deploy/jenkins/README.md)) |
 
@@ -120,15 +120,15 @@ Recommended: [celer-vscode](https://github.com/celer-pkg/celer-vscode) — use C
 - [Install a Library](./cmd_install.md) · [Deploy](./cmd_deploy.md)
 
 **Deep dives:**
-- [Generate CMake Config Files](./base_practice_generate_cmake_config.md)
-- [Platform Config Deep Dive](./base_practice_platform.md) · [Port Config Deep Dive](./base_practice_port.md) · [Project Config Deep Dive](./base_practice_project.md)
-- [PkgCache: Shared Cache (fs / MinIO)](./base_practice_pkgcache.md) · [Artifact Cache](./base_practice_pkgcache_artifacts.md) · [Repo Cache](./base_practice_pkgcache_repos.md) · [Download Cache](./base_practice_pkgcache_downloads.md) · [Python Wheel Cache](./base_practice_pkgcache_python_wheels.md)
-- [CCache Integration](./base_practice_ccache.md)
-- [CUDA Auto-detection](./base_practice_cuda_support.md)
-- [Expression Variables](./base_practice_expvars.md)
-- [Dependency Conflict Detection](./base_practice_detect_conflict_circular.md)
-- [Python Version Management](./base_practice_python_management.md)
-- [Build Tools](./base_practice_build_tools.md)
+- [Generate CMake Config Files](./best_practice_generate_cmake_config.md)
+- [Platform Config Deep Dive](./best_practice_platform.md) · [Port Config Deep Dive](./best_practice_port.md) · [Project Config Deep Dive](./best_practice_project.md)
+- [PkgCache: Shared Cache (fs / MinIO)](./best_practice_pkgcache.md) · [Artifact Cache](./best_practice_pkgcache_artifacts.md) · [Repo Cache](./best_practice_pkgcache_repos.md) · [Download Cache](./best_practice_pkgcache_downloads.md) · [Python Wheel Cache](./best_practice_pkgcache_python_wheels.md)
+- [CCache Integration](./best_practice_ccache.md)
+- [CUDA Auto-detection](./best_practice_cuda_support.md)
+- [Expression Variables](./best_practice_expvars.md)
+- [Dependency Conflict Detection](./best_practice_detect_conflict_circular.md)
+- [Python Version Management](./best_practice_python_management.md)
+- [Build Tools](./best_practice_build_tools.md)
 - [Distributed Build (Jenkins)](../../deploy/jenkins/README.md)
 - [Export Snapshots](./cmd_deploy_snapshot.md)
 

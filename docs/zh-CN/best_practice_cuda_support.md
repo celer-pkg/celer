@@ -34,7 +34,7 @@ Celer 通过两种方式检测 CUDA 依赖项：
 在项目依赖项中添加 CUDA 工具包：
 
 ```toml
-[project]
+# conf/projects/<project>/project.toml
 ports = [
     "cuda_toolkit@12.9.1",
     # ... 其他依赖项
@@ -126,9 +126,9 @@ Celer 自动使用以下标志设置 `CMAKE_CUDA_FLAGS_INIT`：
 
 - `-Wno-deprecated-gpu-targets` - 抑制已弃用 GPU 架构的警告
 - `--forward-unknown-opts` - 将未知选项转发给主机编译器
-- `--forward-slash-prefix-opts` - 转发以斜杠开头的选项（**仅 Windows**）
+- `--forward-slash-prefix-opts` - 转发以斜杠开头的选项
 
-> **注意**：`--forward-slash-prefix-opts` 标志仅在 Windows 平台上自动添加。
+> **注意**：这三个标志在所有平台都会写入 `CMAKE_CUDA_FLAGS_INIT`。
 
 这些标志确保在不同平台上的兼容性和正确编译。
 
@@ -160,8 +160,8 @@ cmake --build . --config Release
 
 如果您不想在项目依赖项中声明 CUDA，Celer 仍然可以通过向后兼容模式检测它。只需确保：
 
-1. `nvcc` 编译器存在于 `installed/<platform>/bin/` 中
-2. `cuda_runtime.h` 头文件存在于 `installed/<platform>/include/` 中
+1. `nvcc` 编译器存在于 `installed/<platform>/<project>/<build_type>/bin/` 中
+2. `cuda_runtime.h` 头文件存在于 `installed/<platform>/<project>/<build_type>/include/` 中
 
 Celer 将自动检测这些文件并配置 CUDA 支持。
 
@@ -172,7 +172,7 @@ Celer 将自动检测这些文件并配置 CUDA 支持。
 要使用特定的 CUDA 版本，请在项目依赖项中指定：
 
 ```toml
-[project]
+# conf/projects/<project>/project.toml
 ports = [
     "cuda_toolkit@12.9.1",  # 使用 CUDA 12.9.1
     # ... 其他依赖项
@@ -199,7 +199,7 @@ Celer 支持安装核心工具包之外的其他 CUDA 库：
 按需安装这些库：
 
 ```bash
-celer install libcufft@12.9.1
-celer install libcurand@12.9.1
+celer install libcufft@12.3.0.29
+celer install libcurand@10.4.3.29
 # ... 等等
 ```

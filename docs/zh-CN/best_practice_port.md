@@ -155,7 +155,7 @@
 
 ### build_tools
 
-&emsp;&emsp;**build_tools** 是一个可选字段，用于指定一些库需要本地安装的额外工具，例如：ruby、perl、甚至通过 pip3 安装的额外 python 库，例如：["ruby", "perl", "python3:setuptools@80.9.0"]。Python 库条目必须使用 `python3:name@version` 形式指定版本。
+&emsp;&emsp;**build_tools** 是一个可选字段，用于指定一些库需要本地安装的额外工具，例如：ruby、perl、甚至通过 pip3 安装的额外 python 库，例如：["ruby", "perl", "python3:setuptools@80.9.0"], Python 库条目必须使用 `python3:name@version` 形式指定版本。
 
 >**Tip:**  
 &emsp;&emsp;实际上，Celer 已内置支持多种构建工具，包括：Windows 版的 CMake、MinGit、strawberry-perl、msys2、vswhere 等。虽然这些工具大多不支持用户配置，但当切换不同的构建系统时，Celer 会自动将它们加入构建工具列表。例如在 Windows 上使用 makefiles 编译时，msys2 就会被自动添加到构建工具中。
@@ -243,7 +243,7 @@
 
 - `include_dirs`：额外头文件搜索目录。
 - `lib_dirs`：额外库文件搜索目录。
-- 两个字段都支持 `${STAGING_DIR}`、`${DEV_STAGING_DIR}` 等[动态变量](./base_practice_expvars.md)。
+- 两个字段都支持 `${STAGING_DIR}`、`${DEV_STAGING_DIR}` 等[动态变量](./best_practice_expvars.md)。
 - 也可以使用 `include_dirs_windows`、`include_dirs_linux`、`include_dirs_darwin` 和对应的 `lib_dirs_*` 字段追加平台专用目录。
 
 当前明确支持的构建系统及映射方式：
@@ -330,7 +330,7 @@
   ]
 ```
 
-> 注意：Celer 提供了一些动态变量，可在 toml 文件中使用，例如：**${BUILD_DIR}**，在编译过程中会被实际路径替换。完整列表请参考 [动态变量](./base_practice_expvars.md)。
+> 注意：Celer 提供了一些动态变量，可在 toml 文件中使用，例如：**${BUILD_DIR}**，在编译过程中会被实际路径替换。完整列表请参考 [动态变量](./best_practice_expvars.md)。
 
 ### options
 

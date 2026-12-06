@@ -55,8 +55,7 @@ Let's look at a complete Linux platform configuration file `x86_64-linux-ubuntu-
 ```toml
 [rootfs]
   url = "https://github.com/celer-pkg/celer-conf/releases/download/resource/ubuntu-base-20.04.5-base-amd64.tar.gz"
-  name = "gcc"
-  version = "9.5"
+  sha256 = "<rootfs archive sha256>"            # required for http/ftp
   path = "ubuntu-base-20.04.5-base-amd64"
   pkg_config_path = [
     "usr/lib/x86_64-linux-gnu/pkgconfig",
@@ -66,7 +65,10 @@ Let's look at a complete Linux platform configuration file `x86_64-linux-ubuntu-
 
 [toolchain]
   url = "https://github.com/celer-pkg/celer-conf/releases/download/resource/gcc-9.5.0.tar.gz"
+  sha256 = "<toolchain archive sha256>"         # required for http/ftp
   path = "gcc-9.5.0/bin"
+  name = "gcc"
+  version = "9.5"
   system_name = "Linux"
   system_version = "6.18.35.2"                # Mandatory for Android system
   system_processor = "x86_64"
@@ -92,14 +94,16 @@ Let's look at a complete Linux platform configuration file `x86_64-linux-ubuntu-
 | Field | Required | Description | Examples |
 |-------|----------|-------------|----------|
 | `url` | ✅ | Toolchain download URL or local path. Supports http/https/ftp protocols. Local paths must start with `file:///` | `https://...gcc-9.5.0.tar.gz`<br>`file:///C:/toolchains/gcc.tar.gz` |
+| `sha256` | ❌ | Archive checksum. **Required** for http/ftp; not needed for `file:///` | `3a7ef1c4...` |
+| `archive` | ❌ | Rename the downloaded archive to avoid conflicts | `gcc-9.5.0.tar.gz` |
 | `path` | ✅ | Relative path to the toolchain bin directory. Celer adds it to PATH environment variable and CMake's `$ENV{PATH}` | `gcc-9.5.0/bin` |
 | `system_name` | ✅ | Target operating system name | `Linux`, `Windows`, `Darwin` |
-| `system_version` | ✅ | Target operating system version | Mandatory for Android system |
+| `system_version` | ❌ | Target operating system version | Required for Android |
 | `system_processor` | ✅ | Target CPU architecture | `x86_64`, `aarch64`, `arm`, `i386` |
-| `host` | ✅ | Toolchain target triple, defines the target platform for compiler-generated code | `x86_64-linux-gnu`<br>`aarch64-linux-gnu`<br>`i686-w64-mingw32` |
-| `crosstool_prefix` | ✅ | Prefix for toolchain executables, used to locate compiler tools | `x86_64-linux-gnu-`<br>`arm-none-eabi-` |
-| `cc` | ✅ | C compiler executable name | `x86_64-linux-gnu-gcc`<br>`clang` |
-| `cxx` | ✅ | C++ compiler executable name | `x86_64-linux-gnu-g++`<br>`clang++` |
+| `host` | Linux ✅ | Toolchain target triple; defaults to `x86_64-w64-mingw32` on Windows | `x86_64-linux-gnu`<br>`aarch64-linux-gnu`<br>`i686-w64-mingw32` |
+| `crosstool_prefix` | Linux ✅ | Prefix for toolchain executables; not used by MSVC | `x86_64-linux-gnu-`<br>`arm-none-eabi-` |
+| `cc` | Linux ✅ | C compiler executable name; not needed by MSVC | `x86_64-linux-gnu-gcc`<br>`clang` |
+| `cxx` | Linux ✅ | C++ compiler executable name; not needed by MSVC | `x86_64-linux-gnu-g++`<br>`clang++` |
 | `name` | ✅ | Toolchain name (for identification) | `gcc`, `clang`, `msvc`, `qcc` |
 | `version` | ✅ | Toolchain version number | `9.5`, `11.3`, `14.0.0` |
 | `c_compiler_target` | ❌ | C compiler target variant passed to CMake (`CMAKE_C_COMPILER_TARGET`) | `gcc_ntoaarch64le` |
@@ -112,7 +116,7 @@ Let's look at a complete Linux platform configuration file `x86_64-linux-ubuntu-
 | `cxxflags_debug` | ❌ | C++ compiler flags preferred when `build_type=debug`; falls back to `cxxflags` when unset | `["-O0", "-g3"]` |
 | `ldflags_debug` | ❌ | Linker flags preferred when `build_type=debug`; falls back to `ldflags` when unset | `["-Wl,--export-dynamic"]` |
 | `cmake_policy_version_minimum` | ❌ | Minimum CMake policy version, passed as `-DCMAKE_POLICY_VERSION_MINIMUM=<value>` on the cmake **command line**. Needed by ports that declare `cmake_minimum_required(VERSION < 3.5)` under CMake 4.x (which removed `< 3.5` compatibility). Defaults to `3.5` when unset | `"3.5"`<br>`"3.6"` |
-| `cmake_vars` | ❌ | List of `KEY=VALUE` CMake built-in variables written into `toolchain_file.cmake` as `set(KEY VALUE CACHE INTERNAL "")`. Each entry **must start with `CMAKE`**. | `["CMAKE_FIND_PACKAGE_PREFER_CONFIG=ON"]`<br>`["CMAKE_POSITION_INDEPENDENT_CODE=ON"]` |
+| `cmake_vars` | ❌ | Platform-level CMake cache variables, written into `toolchain_file.cmake` as `set(KEY VALUE CACHE STRING "")`. Keys must start with `CMAKE_` and cannot override celer-generated variables; no `FORCE`, so a command-line `-D` wins | `["CMAKE_MSVC_RUNTIME_LIBRARY=MultiThreadedDLL"]`<br>`["CMAKE_CROSSCOMPILING_EMULATOR=qemu-aarch64"]` |
 | `fc` | ❌ | Fortran compiler (if needed) | `x86_64-linux-gnu-gfortran` |
 | `ranlib` | ❌ | Library index generator | `x86_64-linux-gnu-ranlib` |
 | `ar` | ❌ | Static library archiver | `x86_64-linux-gnu-ar` |
@@ -122,15 +126,18 @@ Let's look at a complete Linux platform configuration file `x86_64-linux-ubuntu-
 
 > ⚠️ **Note**: Optional tools (fc, ranlib, etc.) will be automatically located using `crosstool_prefix` if not specified.
 
-> ℹ️ **Note on `cmake_policy_version_minimum` vs `cmake_vars`**: `CMAKE_POLICY_VERSION_MINIMUM` must take effect *before* `cmake_minimum_required()` runs, but the toolchain file is only loaded later at `project()` time — so it gets its own dedicated field (`cmake_policy_version_minimum`) that is passed on the cmake command line. `cmake_vars` is for ordinary CMake built-ins that are fine taking effect at `project()` time and is written into `toolchain_file.cmake`.
+> ℹ️ **Note**: `cmake_policy_version_minimum` is passed on the cmake command line because `CMAKE_POLICY_VERSION_MINIMUM` must take effect before `cmake_minimum_required()`. `cmake_vars` writes a CACHE entry without `FORCE`, so a command-line `-D` wins; keys such as `CMAKE_C_COMPILER` and `CMAKE_SYSROOT` are generated by celer and are rejected.
 
 ### 2. Rootfs (Root Filesystem) Configuration Fields
 
 | Field | Required | Description | Examples |
 |-------|----------|-------------|----------|
-| `url` | ✅ | Rootfs download URL or local path. Supports http/https/ftp protocols. Local paths must start with `file:///` | `https://...ubuntu-base.tar.gz`<br>`file:///D:/sysroots/ubuntu.tar.gz` |
+| `url` | ✅ | Rootfs download URL or local path. Supports http/https/ftp protocols. Local paths must start with `file:///`; `"_"` reuses the toolchain sysroot | `https://...ubuntu-base.tar.gz`<br>`file:///D:/sysroots/ubuntu.tar.gz` |
+| `sha256` | ❌ | Archive checksum. Required for http/ftp; not needed when `url = "_"` | `08442eca...` |
+| `archive` | ❌ | Rename the downloaded archive | `ubuntu-base.tar.xz` |
 | `path` | ✅ | Directory name after rootfs extraction | `ubuntu-base-20.04.5-base-amd64` |
-| `pkg_config_path` | ✅ | List of pkg-config search paths, relative to rootfs root directory | `["usr/lib/x86_64-linux-gnu/pkgconfig", "usr/share/pkgconfig"]` |
+| `pkg_config_path` | ❌ | List of pkg-config search paths, relative to rootfs root directory |
+| `include_dirs` / `lib_dirs` | ❌ | Extra include/library dirs | `["usr/include/ffmpeg"]` | `["usr/lib/x86_64-linux-gnu/pkgconfig", "usr/share/pkgconfig"]` |
 
 ---
 

@@ -97,12 +97,12 @@ Dependencies, platforms and compiler flags live in Celer's conf — not in your 
 
 | When you need… | What Celer does |
 | --- | --- |
-| **Cross-compile** | One [`platform.toml`](./docs/en-US/base_practice_platform.md) holds toolchain, sysroot and env vars — ARM / x86 / QNX / Windows / Linux |
-| **Isolation** | Isolate versions, macros and CMake vars by platform × project × build type ([project](./docs/en-US/base_practice_project.md)) |
-| **Build systems** | [CMake, Makefiles, Meson, B2, QMake, Bazel, GYP, custom recipes](./docs/en-US/base_practice_port.md) |
-| **Onboard a new library** | One [`port.toml`](./docs/en-US/base_practice_port.md): url, ref, build_system, options, patches — no recipe code |
-| **Private artifacts** | Hash-based artifact cache shared by the team and CI ([pkgcache](./docs/en-US/base_practice_pkgcache_artifacts.md)) |
-| **Git access** | Repos of third-party libraries and tools you already fetched are cached ([repo cache](./docs/en-US/base_practice_pkgcache_repos.md)) |
+| **Cross-compile** | One [`platform.toml`](./docs/en-US/best_practice_platform.md) holds toolchain, sysroot and env vars — ARM / x86 / QNX / Windows / Linux |
+| **Isolation** | Isolate versions, macros and CMake vars by platform × project × build type ([project](./docs/en-US/best_practice_project.md)) |
+| **Build systems** | [CMake, Makefiles, Meson, B2, QMake, Bazel, GYP, custom recipes](./docs/en-US/best_practice_port.md) |
+| **Onboard a new library** | One [`port.toml`](./docs/en-US/best_practice_port.md): url, ref, build_system, options, patches — no recipe code |
+| **Private artifacts** | Hash-based artifact cache shared by the team and CI ([pkgcache](./docs/en-US/best_practice_pkgcache_artifacts.md)) |
+| **Git access** | Repos of third-party libraries and tools you already fetched are cached ([repo cache](./docs/en-US/best_practice_pkgcache_repos.md)) |
 | **Reproducible CI** | Export a workspace snapshot; the same config enters the pipeline ([deploy](./docs/en-US/cmd_deploy_snapshot.md)) |
 | **Distributed builds** | `--export-dag` splits it into one job per port, wired by dependency edges; `--apply-dag` collects the artifacts back from the shared pkgcache ([Jenkins](./deploy/jenkins/README.md)) |
 
@@ -120,15 +120,15 @@ Recommended: [celer-vscode](https://github.com/celer-pkg/celer-vscode) — use C
 - [Install a Library](./docs/en-US/cmd_install.md) · [Deploy](./docs/en-US/cmd_deploy.md)
 
 **Deep dives:**
-- [Generate CMake Config Files](./docs/en-US/base_practice_generate_cmake_config.md)
-- [Platform Config Deep Dive](./docs/en-US/base_practice_platform.md) · [Port Config Deep Dive](./docs/en-US/base_practice_port.md) · [Project Config Deep Dive](./docs/en-US/base_practice_project.md)
-- [PkgCache: Shared Cache (fs / MinIO)](./docs/en-US/base_practice_pkgcache.md) · [Artifact Cache](./docs/en-US/base_practice_pkgcache_artifacts.md) · [Repo Cache](./docs/en-US/base_practice_pkgcache_repos.md) · [Download Cache](./docs/en-US/base_practice_pkgcache_downloads.md) · [Python Wheel Cache](./docs/en-US/base_practice_pkgcache_python_wheels.md)
-- [CCache Integration](./docs/en-US/base_practice_ccache.md)
-- [CUDA Auto-detection](./docs/en-US/base_practice_cuda_support.md)
-- [Expression Variables](./docs/en-US/base_practice_expvars.md)
-- [Dependency Conflict Detection](./docs/en-US/base_practice_detect_conflict_circular.md)
-- [Python Version Management](./docs/en-US/base_practice_python_management.md)
-- [Build Tools](./docs/en-US/base_practice_build_tools.md)
+- [Generate CMake Config Files](./docs/en-US/best_practice_generate_cmake_config.md)
+- [Platform Config Deep Dive](./docs/en-US/best_practice_platform.md) · [Port Config Deep Dive](./docs/en-US/best_practice_port.md) · [Project Config Deep Dive](./docs/en-US/best_practice_project.md)
+- [PkgCache: Shared Cache (fs / MinIO)](./docs/en-US/best_practice_pkgcache.md) · [Artifact Cache](./docs/en-US/best_practice_pkgcache_artifacts.md) · [Repo Cache](./docs/en-US/best_practice_pkgcache_repos.md) · [Download Cache](./docs/en-US/best_practice_pkgcache_downloads.md) · [Python Wheel Cache](./docs/en-US/best_practice_pkgcache_python_wheels.md)
+- [CCache Integration](./docs/en-US/best_practice_ccache.md)
+- [CUDA Auto-detection](./docs/en-US/best_practice_cuda_support.md)
+- [Expression Variables](./docs/en-US/best_practice_expvars.md)
+- [Dependency Conflict Detection](./docs/en-US/best_practice_detect_conflict_circular.md)
+- [Python Version Management](./docs/en-US/best_practice_python_management.md)
+- [Build Tools](./docs/en-US/best_practice_build_tools.md)
 - [Distributed Build (Jenkins)](./deploy/jenkins/README.md)
 - [Export Snapshots](./docs/en-US/cmd_deploy_snapshot.md)
 
