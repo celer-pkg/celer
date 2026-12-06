@@ -215,7 +215,7 @@ func (t *Toolchain) Validate() error {
 		}
 	}
 
-	return nil
+	return t.validateCMakeVars()
 }
 
 func (t *Toolchain) CheckAndRepair() error {

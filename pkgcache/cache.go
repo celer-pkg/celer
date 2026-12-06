@@ -105,7 +105,7 @@ func (m Minio) Validate() error {
 func (m Minio) GetDir(dirType DirType, version string) string {
 	switch dirType {
 	case DirClients:
-		return "celers"
+		return "clients"
 
 	case DirRepos:
 		return "repos"
