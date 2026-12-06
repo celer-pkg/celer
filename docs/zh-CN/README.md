@@ -99,12 +99,12 @@ cmake --build build
 
 | 当你需要… | Celer 怎么做 |
 | --- | --- |
-| **切交叉编译目标** | 一个 [`platform.toml`](./base_practice_platform.md) 收齐工具链、sysroot、环境变量；ARM / x86 / QNX / Windows / Linux |
-| **项目之间不串依赖** | 按「平台 × 项目 × 构建类型」隔离版本、宏和 CMake 变量（[项目配置](./base_practice_project.md)） |
-| **多种上游构建系统** | [CMake、Makefiles、Meson、B2、QMake、Bazel、GYP、自定义脚本](./base_practice_port.md) |
-| **接入一个新库** | 一个 [`port.toml`](./base_practice_port.md)：url、ref、构建系统、options、patches，不用写 recipe 脚本 |
-| **私有库 / 预编译包** | 按构建哈希缓存制品，团队和 CI 共用（[制品缓存](./base_practice_pkgcache_artifacts.md)） |
-| **外网不稳定** | 访问过的三方库 Git 仓库和工具自动进缓存（[Repo 缓存](./base_practice_pkgcache_repos.md)） |
+| **切交叉编译目标** | 一个 [`platform.toml`](./best_practice_platform.md) 收齐工具链、sysroot、环境变量；ARM / x86 / QNX / Windows / Linux |
+| **项目之间不串依赖** | 按「平台 × 项目 × 构建类型」隔离版本、宏和 CMake 变量（[项目配置](./best_practice_project.md)） |
+| **多种上游构建系统** | [CMake、Makefiles、Meson、B2、QMake、Bazel、GYP、自定义脚本](./best_practice_port.md) |
+| **接入一个新库** | 一个 [`port.toml`](./best_practice_port.md)：url、ref、构建系统、options、patches，不用写 recipe 脚本 |
+| **私有库 / 预编译包** | 按构建哈希缓存制品，团队和 CI 共用（[制品缓存](./best_practice_pkgcache_artifacts.md)） |
+| **外网不稳定** | 访问过的三方库 Git 仓库和工具自动进缓存（[Repo 缓存](./best_practice_pkgcache_repos.md)） |
 | **可复现 CI** | 导出工作区快照，配置原样进流水线（[部署](./cmd_deploy_snapshot.md)） |
 | **一个项目分给多台机器编** | `--export-dag` 拆成「每个 port 一个 job」，用依赖关系串起来；`--apply-dag` 从 pkgcache 把产物收回（[Jenkins](../../deploy/jenkins/README.md)） |
 
@@ -122,15 +122,15 @@ Windows 与 Linux 上的 MSVC / Clang / GCC 已可用；macOS 仍在完善。更
 - [安装库](./cmd_install.md) · [部署](./cmd_deploy.md)
 
 **深入阅读：**
-- [生成 CMake 配置文件](./base_practice_generate_cmake_config.md)
-- [平台配置详解](./base_practice_platform.md) · [端口（Port）配置详解](./base_practice_port.md) · [项目配置详解](./base_practice_project.md)
-- [PkgCache：共享缓存（fs / minio）](./base_practice_pkgcache.md) · [制品缓存](./base_practice_pkgcache_artifacts.md) · [Repo 缓存](./base_practice_pkgcache_repos.md) · [下载缓存](./base_practice_pkgcache_downloads.md) · [Python Wheel 缓存](./base_practice_pkgcache_python_wheels.md)
-- [CCache 集成](./base_practice_ccache.md)
-- [CUDA 自动识别](./base_practice_cuda_support.md)
-- [动态变量](./base_practice_expvars.md)
-- [依赖冲突检测](./base_practice_detect_conflict_circular.md)
-- [Python 版本管理](./base_practice_python_management.md)
-- [构建工具](./base_practice_build_tools.md)
+- [生成 CMake 配置文件](./best_practice_generate_cmake_config.md)
+- [平台配置详解](./best_practice_platform.md) · [端口（Port）配置详解](./best_practice_port.md) · [项目配置详解](./best_practice_project.md)
+- [PkgCache：共享缓存（fs / minio）](./best_practice_pkgcache.md) · [制品缓存](./best_practice_pkgcache_artifacts.md) · [Repo 缓存](./best_practice_pkgcache_repos.md) · [下载缓存](./best_practice_pkgcache_downloads.md) · [Python Wheel 缓存](./best_practice_pkgcache_python_wheels.md)
+- [CCache 集成](./best_practice_ccache.md)
+- [CUDA 自动识别](./best_practice_cuda_support.md)
+- [动态变量](./best_practice_expvars.md)
+- [依赖冲突检测](./best_practice_detect_conflict_circular.md)
+- [Python 版本管理](./best_practice_python_management.md)
+- [构建工具](./best_practice_build_tools.md)
 - [分布式编译（Jenkins）](../../deploy/jenkins/README.md)
 - [导出快照](./cmd_deploy_snapshot.md)
 

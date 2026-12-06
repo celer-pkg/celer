@@ -56,7 +56,7 @@ pass `params.CELER_PLATFORM` into `agent { label ... }` and label agents `celer-
 
 ## Pinning the celer binary
 
-`--export-dag` stores the exporting binary as `celers/celer-<arch>-<os>-<version>`;
+`--export-dag` stores the exporting binary as `clients/celer-<arch>-<os>-<version>`;
 `--apply-dag` restores it to `<workspace>/tmp/files-*` and `exec` it, so the `celer` on `PATH`
 only bootstraps. Nothing lands in the workspace root and `tmp/files-*` can be deleted freely.
 

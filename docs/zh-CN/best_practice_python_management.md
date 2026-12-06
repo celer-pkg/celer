@@ -75,7 +75,7 @@ Celer 使用智能决策树来选择使用哪个 Python：
 
 **默认 Python 来源：**
 - Celer 尝试检测系统 Python3 版本
-- 如果无系统 Python，则回退到 conda
+- 系统 Python 不存在时直接报错，不会回退到 conda
 
 **Python 解析流程：**
 ```
@@ -145,8 +145,7 @@ vars = [
 | `trusted_hosts` | ❌ | pip 信任的 host 列表，等价于 `--trusted-host` | `["pypi.internal"]` |
 | `conda_channels` | ❌ | 准备 Python 使用的 conda 源（`-c`），覆盖默认的 `conda-forge` | `["https://mirrors.tuna.tsinghua.edu.cn/anaconda/cloud/conda-forge"]` |
 
-`index_url`、`extra_index_urls`、`trusted_hosts` 会传给 Celer 内部执行的 `pip download` /
-`pip install`，用于在私有 PyPI 镜像或自签名 HTTPS 环境下安装 Python 构建工具。
+`index_url`、`extra_index_urls`、`trusted_hosts` 只传给 `pip download`（下载 wheel 阶段）；构建工具安装使用 `pip install --no-index --find-links=...`，不带这些索引参数。
 
 `conda_channels` 用于 `conda create` 的源（等价于 `-c`），填写镜像地址即可避免访问国外源。
 
@@ -154,8 +153,8 @@ vars = [
 
 Python 版本应按以下格式指定：
 
-- **完整版本：** `3.11.5` - 使用精确版本 3.11.5
-- **小版本：** `3.11` - 使用 3.11.x 的任何补丁版本
+- **完整版本：** `3.11.5` - 实际只取 `3.11`，补丁号不生效
+- **小版本：** `3.11` - 使用 3.11.x 的任意补丁版本
 - **主版本：** `3` - 使用 Python 3 的任何版本（不推荐）
 
 **示例：**
@@ -184,7 +183,7 @@ Python 版本应按以下格式指定：
 
 **在 Linux/macOS 上：**
 - 尝试使用检测到的系统 Python3
-- 如果系统 Python 无法检测，回退到 conda
+- 系统 Python 不存在时直接报错，不会回退到 conda
 
 ---
 
@@ -198,56 +197,13 @@ Python 版本应按以下格式指定：
   build_tools = ["python3:mako@1.3.10", "python3:MarkupSafe@2.1.0"]
 ```
 
-Celer 会用 pip 把每个库安装到项目的虚拟环境中（`mako==1.3.10`）。不带版本的条目（如 `python3:mako`）会被拒绝。`meson` 和 `gyp` 构建系统同样以 Python 包方式安装，因此也必须指定版本（`build_system = "meson@1.11.2"`、`build_system = "gyp@0.19.0"`）。详见 [构建工具](./base_practice_build_tools.md) 和 [Python Wheel 缓存](./base_practice_pkgcache_python_wheels.md)。
+Celer 会用 pip 把每个库安装到项目的虚拟环境中（`mako==1.3.10`）。不带版本的条目（如 `python3:mako`）会被拒绝。`meson` 和 `gyp` 构建系统同样以 Python 包方式安装，因此也必须指定版本（`build_system = "meson@1.11.2"`、`build_system = "gyp@0.19.0"`）。详见 [构建工具](./best_practice_build_tools.md) 和 [Python Wheel 缓存](./best_practice_pkgcache_python_wheels.md)。
 
 ---
 
 ## 📦 安装 Python 包
 
-Celer 支持通过 `build_system = "custom"` 将纯 Python 包安装到虚拟环境中。流程与 C++ 包一致：**暂存 → venv → trace → 移除**。
-
-### port.toml 模板
-
-```toml
-[package]
-  url = "https://example.com/my_python_pkg.git"
-  ref = "v1.0.0"
-
-[[build_configs]]
-  build_system = "custom"
-  build_in_source = true
-  build = ["${PYTHON_VENV_EXE} setup.py build"]
-  install = [
-    "cmake -E make_directory ${PACKAGE_DIR}",
-    "${PYTHON_VENV_EXE} setup.py install --prefix=${PACKAGE_DIR} --single-version-externally-managed --record=${PACKAGE_DIR}/install.log",
-  ]
-```
-
-### 可用占位符
-
-| 占位符 | 说明 |
-| --- | --- |
-| `${PYTHON_VENV_EXE}` | 虚拟环境 `python3` 可执行文件的绝对路径。 |
-| `${PYTHON_VENV_DIR}` | 虚拟环境根目录的绝对路径。 |
-| `${PACKAGE_DIR}` | 包的暂存目录（与 C++ 包相同）。 |
-
-### 工作流程
-
-1. **构建**：在源码目录执行 `${PYTHON_VENV_EXE} setup.py build`。
-2. **安装**：执行 `setup.py install --prefix=${PACKAGE_DIR}`，将文件暂存到包目录。
-3. **复制**：Celer 将暂存文件从 `${PACKAGE_DIR}` 复制到虚拟环境。
-4. **记录**：写入 trace 文件，记录所有安装的文件（相对于 `installed/`）。
-5. **移除**：`celer remove` 读取 trace 文件并从 venv 中删除对应文件。
-
-### 自动检测
-
-当 `build_system = "custom"` 的端口在命令中引用了 `${PYTHON_VENV_EXE}` 或 `${PYTHON_VENV_DIR}` 时，Celer 会自动：
-
-- 触发 Python 虚拟环境初始化（无需在 `build_tools` 中声明 `python3`）。
-- 将安装的文件复制到 venv 而非 `InstalledDir`。
-- 写入 venv 感知的 trace 文件，支持后续移除。
-
-### 示例：ament_package
+纯 Python 包用 `build_system = "pip"`，在 `[[build_configs]]` 的 `python_packages` 中列出：
 
 ```toml
 [package]
@@ -255,15 +211,10 @@ Celer 支持通过 `build_system = "custom"` 将纯 Python 包安装到虚拟环
   ref = "humble"
 
 [[build_configs]]
-  build_system = "custom"
-  build_in_source = true
-  build = ["${PYTHON_VENV_EXE} setup.py build"]
-  install = [
-    "cmake -E make_directory ${PACKAGE_DIR}",
-    "${PYTHON_VENV_EXE} setup.py install --prefix=${PACKAGE_DIR} --single-version-externally-managed --record=${PACKAGE_DIR}/install.log",
-  ]
+  build_system = "pip"
+  python_packages = ["ament_package@0.16.3"]
 ```
 
-安装后，包会出现在 venv 的 `site-packages` 中，可通过 `celer remove ament_package@humble` 移除。
+`pip` 端口作为 dev 依赖或其 host 依赖构建时装入项目 venv；作为目标端运行库时装入目标 Python。
 
-
+`build_system = "custom"` 不会自动复制进 venv，安装位置仍是 `installed/<platform>/<project>/<build_type>/`。需要调用 venv 解释器时用 `${PYTHON_VENV_DIR}/bin/python3`（Windows 为 `${PYTHON_VENV_DIR}/Scripts/python.exe`）；不存在 `${PYTHON_VENV_EXE}` 变量。

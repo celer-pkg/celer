@@ -75,7 +75,7 @@ Is a Python version specified in the project's `[python]` config?
 
 **Default Python Source:**
 - Celer attempts to detect system Python3 version
-- If no system Python, falls back to conda
+- If system Python is missing, Celer errors; it does not fall back to conda
 
 **Python Resolution:**
 ```
@@ -147,8 +147,7 @@ vars = [
 | `trusted_hosts` | ❌ | pip trusted hosts, equivalent to `--trusted-host` | `["pypi.internal"]` |
 | `conda_channels` | ❌ | conda channels to provision Python (`-c`); overrides `conda-forge` | `["https://mirrors.tuna.tsinghua.edu.cn/anaconda/cloud/conda-forge"]` |
 
-`index_url`, `extra_index_urls` and `trusted_hosts` are passed to the `pip download` /
-`pip install` invocations Celer runs internally, so Python build tools can be installed from a
+`index_url`, `extra_index_urls` and `trusted_hosts` are passed only to `pip download`; build-tool installs use `pip install --no-index --find-links=...` invocations Celer runs internally, so Python build tools can be installed from a
 private PyPI mirror or over self-signed HTTPS.
 
 `conda_channels` sets the `conda create` source (equivalent to `-c`); use a mirror URL to avoid
@@ -158,19 +157,19 @@ the upstream conda source.
 
 Python versions should be specified in the following formats:
 
-- **Full version:** `3.11.5` - Uses exact version 3.11.5
+- **Full version:** `3.11.5` - only `3.11` is used; the patch level is ignored
 - **Minor version:** `3.11` - Uses any patch version of 3.11.x
 - **Major version:** `3` - Uses any version of Python 3 (not recommended)
 
 **Examples:**
 ```toml
 [python]
-  version = "3.11.5"   # Exact version
+  version = "3.11.5"   # 3.11.5 is treated as 3.11
 ```
 
 ```toml
 [python]
-  version = "3.10.12"  # Another exact version
+  version = "3.10.12"  # also treated as 3.10
 ```
 
 ```toml
@@ -188,7 +187,7 @@ If the project has no `[python]` table, or it has no `version`:
 
 **On Linux/macOS:**
 - Attempts to use detected system Python3
-- Falls back to conda if system Python cannot be detected
+- Celer errors if system Python cannot be detected; it does not fall back to conda
 
 ---
 
@@ -202,56 +201,13 @@ Build-time Python libraries for a port are declared in `build_tools` with a `pyt
   build_tools = ["python3:mako@1.3.10", "python3:MarkupSafe@2.1.0"]
 ```
 
-Celer installs each library into the project's virtual environment with pip (`mako==1.3.10`). Entries without a version, such as `python3:mako`, are rejected. The `meson` and `gyp` build systems are provisioned the same way and therefore also require a version (`build_system = "meson@1.11.2"`, `build_system = "gyp@0.19.0"`). See [Build Tools](./base_practice_build_tools.md) and [Python Wheel Cache](./base_practice_pkgcache_python_wheels.md) for details.
+Celer installs each library into the project's virtual environment with pip (`mako==1.3.10`). Entries without a version, such as `python3:mako`, are rejected. The `meson` and `gyp` build systems are provisioned the same way and therefore also require a version (`build_system = "meson@1.11.2"`, `build_system = "gyp@0.19.0"`). See [Build Tools](./best_practice_build_tools.md) and [Python Wheel Cache](./best_practice_pkgcache_python_wheels.md) for details.
 
 ---
 
 ## 📦 Installing Python Packages
 
-Celer supports installing pure Python packages into the virtual environment using `build_system = "custom"`. This follows the same lifecycle as C++ packages: **staging → venv → trace → remove**.
-
-### Port TOML Template
-
-```toml
-[package]
-  url = "https://example.com/my_python_pkg.git"
-  ref = "v1.0.0"
-
-[[build_configs]]
-  build_system = "custom"
-  build_in_source = true
-  build = ["${PYTHON_VENV_EXE} setup.py build"]
-  install = [
-    "cmake -E make_directory ${PACKAGE_DIR}",
-    "${PYTHON_VENV_EXE} setup.py install --prefix=${PACKAGE_DIR} --single-version-externally-managed --record=${PACKAGE_DIR}/install.log",
-  ]
-```
-
-### Available Placeholders
-
-| Placeholder | Description |
-| --- | --- |
-| `${PYTHON_VENV_EXE}` | Absolute path to the venv's `python3` executable. |
-| `${PYTHON_VENV_DIR}` | Absolute path to the venv root directory. |
-| `${PACKAGE_DIR}` | Staging directory for the package (like C++ packages). |
-
-### How It Works
-
-1. **Build**: Runs `${PYTHON_VENV_EXE} setup.py build` in the source directory.
-2. **Install**: Runs `setup.py install --prefix=${PACKAGE_DIR}` to stage files into the package directory.
-3. **Copy**: Celer copies staged files from `${PACKAGE_DIR}` to the virtual environment.
-4. **Trace**: A trace file is written recording all installed files (relative to `installed/`).
-5. **Remove**: `celer remove` reads the trace and deletes the files from the venv.
-
-### Auto-Detection
-
-When a `build_system = "custom"` port references `${PYTHON_VENV_EXE}` or `${PYTHON_VENV_DIR}` in its commands, Celer automatically:
-
-- Triggers Python virtual environment setup (no need to declare `python3` in `build_tools`).
-- Copies installed files to the venv instead of `InstalledDir`.
-- Writes a venv-aware trace file for later removal.
-
-### Example: ament_package
+Pure-Python packages use `build_system = "pip"` with `python_packages`:
 
 ```toml
 [package]
@@ -259,13 +215,10 @@ When a `build_system = "custom"` port references `${PYTHON_VENV_EXE}` or `${PYTH
   ref = "humble"
 
 [[build_configs]]
-  build_system = "custom"
-  build_in_source = true
-  build = ["${PYTHON_VENV_EXE} setup.py build"]
-  install = [
-    "cmake -E make_directory ${PACKAGE_DIR}",
-    "${PYTHON_VENV_EXE} setup.py install --prefix=${PACKAGE_DIR} --single-version-externally-managed --record=${PACKAGE_DIR}/install.log",
-  ]
+  build_system = "pip"
+  python_packages = ["ament_package@0.16.3"]
 ```
 
-After installation, the package is available in the venv's `site-packages` and can be removed with `celer remove ament_package@humble`.
+A `pip` port goes into the project venv only when built as a dev dependency or a host dependency of one; as a target library it goes into the target Python instead.
+
+`build_system = "custom"` does not copy files into the venv; installs still land in `installed/<platform>/<project>/<build_type>/`. To call the venv interpreter use `${PYTHON_VENV_DIR}/bin/python3` (Windows: `${PYTHON_VENV_DIR}/Scripts/python.exe`); there is no `${PYTHON_VENV_EXE}` variable.

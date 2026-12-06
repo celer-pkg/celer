@@ -37,7 +37,7 @@
 
 1. 检查当前源码目录是否已存在且非空
 2. 如果源码目录已经可用，直接复用，不再读 repo 缓存
-3. 如果源码目录不存在，并且 `port.toml` 的 `checksum`不为空，已启用且该库定义在 `ports/` 中，则先尝试从 `pkgcache/repos` 恢复源码
+3. 如果源码目录不存在、已启用缓存且该库定义在 `ports/` 中，则先尝试从 `pkgcache/repos` 恢复源码
 4. 如果缓存未命中，再执行正常的 git clone 或压缩包下载/解压
 5. 当源码准备完成后，如果 `pkgcache.readonly=false` 且当前不是 offline 模式，则把源码打包写入 repo 缓存
 
@@ -67,29 +67,29 @@
 
 ### 第三方库自动缓存（全局策略）
 
-Celer为第三方库提供了一套**自动的、项目级别的缓存策略**, 如果希望新的workspace从pkgcache快速索取代码，则需要在`port.toml`里填好合法的`checksum`.
+Celer 为第三方库提供了一套**自动的、项目级别的缓存策略**。缓存不要求 `checksum` 非空；填写 `checksum` 可以让恢复出的源码被校验，并锁定到固定 commit/压缩包。
 
 ## 两类源码的缓存键
 
 ### 1. Git 仓库
 
-git 类型的源码缓存以 **实际 checkout 后的 commit hash** 作为缓存键。
+git 类型的源码缓存以 **`name@version`** 作为缓存键（不是 commit hash）。
 
 目录示例：
 
 ```text
-pkgcache/repos/x264@stable/31e19f92f00c7003fa115047ce50978bc98c3a0d.tar.gz
+pkgcache/repos/x264/x264@stable.tar.gz
 ```
 
 这意味着：
 - 首次在线 clone 后，Celer 会把当前 commit 对应的源码树打包进 repo 缓存
 - 后续如果再次安装时拿到的是同一个 commit hash，就可以直接从缓存恢复
 
-> 💡 如果 `ref` 使用的是浮动分支或 tag，而不是固定 commit，那么首次 clone 后虽然会写入缓存，但后续在真正访问远端之前不一定能稳定命中该缓存。想稳定命中，建议把固定 commit hash 写入 `checksum` 字段。
+> 💡 缓存键与 `ref` 无关：浮动分支或 tag 再次安装时会命中缓存，但解析出的是缓存里的**旧 commit**。要固定源码，请把 commit hash 写入 `checksum`。
 
 ### 2. 源码压缩包
 
-压缩包类型的源码缓存以 **压缩包的 `sha256`** 作为缓存键。
+压缩包类型的源码缓存同样以 **`name@version`** 作为缓存键；`checksum` 只用于校验恢复出的压缩包。
 
 示例：
 
@@ -98,13 +98,12 @@ pkgcache/repos/x264@stable/31e19f92f00c7003fa115047ce50978bc98c3a0d.tar.gz
 	url = "https://example.com/x264-20250101.tar.gz"
 	ref = "20250101"
 	checksum = "3147391d946bb4b6c68edd901f2add6ac1f31f8c"
-	cache_repo = true
 ```
 
 目录示例：
 
 ```text
-pkgcache/repos/x264@stable/3147391d946bb4b6c68edd901f2add6ac1f31f8c.tar.gz
+pkgcache/repos/x264/x264@stable.tar.gz
 ```
 
 这类缓存适合的场景与 git 仓库类似，本质上都是为了在网络受限时仍然能稳定拿到源码。
@@ -119,9 +118,7 @@ pkgcache/repos/x264@stable/3147391d946bb4b6c68edd901f2add6ac1f31f8c.tar.gz
 - 当前不是 offline 模式
 - 已配置 pkgcache 后端（fs 或 minio）
 - 当前库定义在 `ports/` 目录中（通过 `shouldCacheRepo()` 检查）
-- `port.toml`里的`checksum`不为空且合法
 - 当前包不是虚拟端口（`url != "_"`）
-- 有可用于定位缓存的 `ref` 或 `checksum`
 
 ### 什么时候会写入 repo 缓存？
 
@@ -139,13 +136,12 @@ pkgcache/repos/x264@stable/3147391d946bb4b6c68edd901f2add6ac1f31f8c.tar.gz
 
 - 开启了 offline 模式
 - pkgcache.fs 目录不存在
-- `port.toml`里的`checksum`为空或者checksum在pkgcache/repos里找不到
 - 当前库仅仅是项目在 `conf/projects/` 中的定义的
 - 请求的 commit / checksum 对应缓存不存在
 
 ## 目录结构
 
-repo 缓存在 `pkgcache/repos` 下按 `name@version` 分类：
+repo 缓存在 `pkgcache/repos` 下按端口名分目录、按 `name@version` 命名：
 
 ```text
 /home/test/pkgcache/
@@ -182,7 +178,7 @@ repo 缓存在 `pkgcache/repos` 下按 `name@version` 分类：
 - **Repo Cache 不是离线源替代品**：当前实现里，`offline=true` 时不会读写 repo 缓存。
 - **Repo Cache 不包含最终安装结果**：命中 repo 缓存并不代表能跳过编译。
 - **已有源码目录优先级更高**：如果 `buildtrees/.../src` 已经存在且非空，Celer 直接复用，不会再尝试恢复 repo 缓存。
-- **建议锁定源码版本**：想跨工作空间稳定命中 repo 缓存，最好使用固定 `commit hash` 或固定 `sha256`，而不是浮动 branch 或 tag。
+- **建议锁定源码版本**：缓存键是 `name@version`，浮动 branch/tag 会恢复缓存里的旧 commit；要固定源码请写 `checksum`。
 
 ## 建议配置
 

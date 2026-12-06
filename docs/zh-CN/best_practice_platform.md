@@ -55,8 +55,7 @@
 ```toml
 [rootfs]
   url = "https://github.com/celer-pkg/celer-conf/releases/download/resource/ubuntu-base-20.04.5-base-amd64.tar.gz"
-  name = "gcc"
-  version = "9.5"
+  sha256 = "<rootfs 压缩包 sha256>"             # http/ftp 必填
   path = "ubuntu-base-20.04.5-base-amd64"
   pkg_config_path = [
     "usr/lib/x86_64-linux-gnu/pkgconfig",
@@ -66,7 +65,10 @@
 
 [toolchain]
   url = "https://github.com/celer-pkg/celer-conf/releases/download/resource/gcc-9.5.0.tar.gz"
+  sha256 = "<工具链压缩包 sha256>"              # http/ftp 必填
   path = "gcc-9.5.0/bin"
+  name = "gcc"
+  version = "9.5"
   system_name = "Linux"
   system_version = "6.18.35.2"                # Android系统强制需要
   system_processor = "x86_64"
@@ -92,14 +94,16 @@
 | 字段 | 必选 | 描述 | 示例 |
 |------|------|------|------|
 | `url` | ✅ | 工具链下载地址或本地路径。支持 http/https/ftp 协议，本地路径需以 `file:///` 开头 | `https://...gcc-9.5.0.tar.gz`<br>`file:///C:/toolchains/gcc.tar.gz` |
+| `sha256` | ❌ | 压缩包校验值。http/ftp 时**必填**；`file:///` 不需要 | `3a7ef1c4...` |
+| `archive` | ❌ | 重命名下载的压缩包，避免同名冲突 | `gcc-9.5.0.tar.gz` |
 | `path` | ✅ | 工具链 bin 目录的相对路径。Celer 会将其添加到 PATH 环境变量和 CMake 的 `$ENV{PATH}` 中 | `gcc-9.5.0/bin` |
 | `system_name` | ✅ | 目标操作系统名称 | `Linux`, `Windows`, `Darwin` |
-| `system_version` | ✅ | 目标操作系统版本 | Android系统必填 |
+| `system_version` | ❌ | 目标操作系统版本 | Android 系统必填 |
 | `system_processor` | ✅ | 目标 CPU 架构 | `x86_64`, `aarch64`, `arm`, `i386` |
-| `host` | ✅ | 工具链的目标三元组，定义编译器生成代码的目标平台 | `x86_64-linux-gnu`<br>`aarch64-linux-gnu`<br>`i686-w64-mingw32` |
-| `crosstool_prefix` | ✅ | 工具链可执行文件的前缀，用于查找编译器工具 | `x86_64-linux-gnu-`<br>`arm-none-eabi-` |
-| `cc` | ✅ | C 编译器可执行文件名 | `x86_64-linux-gnu-gcc`<br>`clang` |
-| `cxx` | ✅ | C++ 编译器可执行文件名 | `x86_64-linux-gnu-g++`<br>`clang++` |
+| `host` | Linux ✅ | 工具链的目标三元组；Windows 未填时默认 `x86_64-w64-mingw32` | `x86_64-linux-gnu`<br>`aarch64-linux-gnu`<br>`i686-w64-mingw32` |
+| `crosstool_prefix` | Linux ✅ | 工具链可执行文件前缀；MSVC 不需要 | `x86_64-linux-gnu-`<br>`arm-none-eabi-` |
+| `cc` | Linux ✅ | C 编译器可执行文件名；MSVC 不需要 | `x86_64-linux-gnu-gcc`<br>`clang` |
+| `cxx` | Linux ✅ | C++ 编译器可执行文件名；MSVC 不需要 | `x86_64-linux-gnu-g++`<br>`clang++` |
 | `name` | ✅ | 工具链名称（用于标识） | `gcc`, `clang`, `msvc`, `qcc` |
 | `version` | ✅ | 工具链版本号 | `9.5`, `11.3`, `14.0.0` |
 | `c_compiler_target` | ❌ | 传递给 CMake 的 C 编译器 target 变体（`CMAKE_C_COMPILER_TARGET`） | `gcc_ntoaarch64le` |
@@ -112,7 +116,7 @@
 | `cxxflags_debug` | ❌ | 当 `build_type=debug` 时优先使用的 C++ 编译参数；未配置时回退到 `cxxflags` | `["-O0", "-g3"]` |
 | `ldflags_debug` | ❌ | 当 `build_type=debug` 时优先使用的链接参数；未配置时回退到 `ldflags` | `["-Wl,--export-dynamic"]` |
 | `cmake_policy_version_minimum` | ❌ | CMake 最低策略版本，通过 cmake **命令行**以 `-DCMAKE_POLICY_VERSION_MINIMUM=<value>` 传入。CMake 4.x 移除了 `< 3.5` 兼容性，声明 `cmake_minimum_required(VERSION < 3.5)` 的端口需要此项，未配置时默认 `3.5` | `"3.5"`<br>`"3.6"` |
-| `cmake_vars` | ❌ | `KEY=VALUE` 形式的 CMake 内置变量列表，写入 `toolchain_file.cmake` 为 `set(KEY VALUE CACHE INTERNAL "")`。每项**必须以 `CMAKE` 开头**。在 `project()` 时生效，适用于一般 CMake 内置变量 | `["CMAKE_FIND_PACKAGE_PREFER_CONFIG=ON"]`<br>`["CMAKE_POSITION_INDEPENDENT_CODE=ON"]` |
+| `cmake_vars` | ❌ | 平台级 CMake 缓存变量，写入 `toolchain_file.cmake` 为 `set(KEY VALUE CACHE STRING "")`。key 必须以 `CMAKE_` 开头，不能覆盖 celer 生成的变量；不加 `FORCE`，命令行 `-D` 优先 | `["CMAKE_MSVC_RUNTIME_LIBRARY=MultiThreadedDLL"]`<br>`["CMAKE_CROSSCOMPILING_EMULATOR=qemu-aarch64"]` |
 | `fc` | ❌ | Fortran 编译器（如果需要） | `x86_64-linux-gnu-gfortran` |
 | `ranlib` | ❌ | 库索引生成器 | `x86_64-linux-gnu-ranlib` |
 | `ar` | ❌ | 静态库归档器 | `x86_64-linux-gnu-ar` |
@@ -122,15 +126,18 @@
 
 > ⚠️ **注意**：可选工具（fc、ranlib 等）如果未指定，Celer 会使用 `crosstool_prefix` 自动查找。
 
-> ℹ️ **关于 `cmake_policy_version_minimum` 与 `cmake_vars` 的区别**：`CMAKE_POLICY_VERSION_MINIMUM` 必须在 `cmake_minimum_required()` 执行*之前*生效，而 toolchain 文件要到稍后的 `project()` 时才加载——因此它有独立字段（`cmake_policy_version_minimum`），通过 cmake 命令行传入。`cmake_vars` 则面向可在 `project()` 时生效的普通 CMake 内置变量，写入 `toolchain_file.cmake`。
+> ℹ️ **注意**：`cmake_policy_version_minimum` 通过 cmake 命令行传入，因为 `CMAKE_POLICY_VERSION_MINIMUM` 必须在 `cmake_minimum_required()` 之前生效。`cmake_vars` 写入 CACHE 但不加 `FORCE`，命令行 `-D` 可以覆盖；`CMAKE_C_COMPILER`、`CMAKE_SYSROOT` 等由 celer 生成，填写会报错。
 
 ### 2. Rootfs（根文件系统）配置字段
 
 | 字段 | 必选 | 描述 | 示例 |
 |------|------|------|------|
-| `url` | ✅ | 根文件系统下载地址或本地路径。支持 http/https/ftp 协议，本地路径需以 `file:///` 开头 | `https://...ubuntu-base.tar.gz`<br>`file:///D:/sysroots/ubuntu.tar.gz` |
+| `url` | ✅ | 根文件系统下载地址或本地路径。支持 http/https/ftp 协议，本地路径需以 `file:///` 开头；`"_"` 表示复用工具链自带 sysroot | `https://...ubuntu-base.tar.gz`<br>`file:///D:/sysroots/ubuntu.tar.gz` |
+| `sha256` | ❌ | 压缩包校验值。http/ftp 时必填；`url = "_"` 时不需要 | `08442eca...` |
+| `archive` | ❌ | 重命名下载的压缩包 | `ubuntu-base.tar.xz` |
 | `path` | ✅ | 根文件系统解压后的目录名 | `ubuntu-base-20.04.5-base-amd64` |
-| `pkg_config_path` | ✅ | pkg-config 搜索路径列表，相对于 rootfs 根目录 | `["usr/lib/x86_64-linux-gnu/pkgconfig", "usr/share/pkgconfig"]` |
+| `pkg_config_path` | ❌ | pkg-config 搜索路径列表，相对于 rootfs 根目录 | `["usr/lib/x86_64-linux-gnu/pkgconfig", "usr/share/pkgconfig"]` |
+| `include_dirs` / `lib_dirs` | ❌ | 额外头文件/库目录 | `["usr/include/ffmpeg"]` |
 
 ---
 
@@ -143,6 +150,7 @@
 ```toml
 [rootfs]
   url = "https://github.com/celer-pkg/celer-conf/releases/download/resource/ubuntu-base-22.04-amd64.tar.gz"
+  sha256 = "<rootfs 压缩包 sha256>"
   path = "ubuntu-base-22.04-amd64"
   pkg_config_path = [
       "usr/lib/x86_64-linux-gnu/pkgconfig",
@@ -151,6 +159,7 @@
 
 [toolchain]
   url = "https://github.com/celer-pkg/celer-conf/releases/download/resource/gcc-11.3.0.tar.gz"
+  sha256 = "<工具链压缩包 sha256>"
   path = "gcc-11.3.0/bin"
   system_name = "Linux"
   system_processor = "x86_64"
@@ -180,6 +189,7 @@
 ```toml
 [toolchain]
   url = "https://github.com/celer-pkg/celer-conf/releases/download/resource/qnx800.tar.xz"
+  sha256 = "3e64f39e6a4900efdc06187b48483f71f6ebba04878505c853b6df709c84a42f"
   path = "qnx800/host/linux/x86_64/usr/bin"
   name = "qcc"
   version = "12.2.0"
@@ -212,6 +222,7 @@
 ```toml
 [toolchain]
   url = "https://developer.arm.com/-/media/Files/downloads/gnu-rm/gcc-arm-none-eabi-10.3.tar.bz2"
+  sha256 = "<压缩包 sha256>"
   path = "gcc-arm-none-eabi-10.3/bin"
   system_name = "Generic"
   system_processor = "arm"
@@ -257,7 +268,7 @@ system_processor = "x86_64"
 
 - [快速开始指南](./quick_start.md) - 开始使用 Celer
 - [项目配置](./cmd_create.md) - 在 celer.toml 中选择平台
-- [构建配置](./base_practice_port.md) - 配置构建选项和依赖
+- [构建配置](./best_practice_port.md) - 配置构建选项和依赖
 
 ---
 

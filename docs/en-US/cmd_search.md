@@ -1,6 +1,6 @@
-# Search Command
+# Search
 
-The `search` command looks up available ports by exact or wildcard pattern.
+Search ports by name/version in the ports repository, with `*` wildcards.
 
 ## Command Syntax
 
@@ -10,36 +10,18 @@ celer search <pattern>
 
 ## Important Behavior
 
-- Exactly one pattern argument is required.
-- Search covers both global ports and current-project ports.
-- Matching supports exact, prefix, suffix, and contains patterns.
+- `zlib@1.3.1` exact, `zlib*` prefix, `*@1.3.1` version, `*lib*` contains.
+- Quote wildcards to keep the shell from expanding them.
 
-## Supported Patterns
+## Command Options
 
-| Pattern   | Meaning                         |
-|-----------|---------------------------------|
-| `name@v`  | Exact match                     |
-| `abc*`    | Prefix match                    |
-| `*abc`    | Suffix match                    |
-| `*abc*`   | Contains match                  |
+None.
 
 ## Common Examples
 
 ```shell
-# Exact match
-celer search ffmpeg@5.1.6
-
-# Prefix match
-celer search open*
-
-# Suffix match
-celer search *ssl
-
-# Contains match
-celer search *mp4*
+celer search zlib@1.3.1
+celer search 'zlib*'
+celer search '*@1.3.1'
+celer search '*ffmpeg*'
 ```
-
-## Notes
-
-- Patterns outside the supported wildcard forms are ignored by matcher logic.
-- Matching is string-based on `name@version`.

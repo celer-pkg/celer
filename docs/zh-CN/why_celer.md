@@ -21,7 +21,7 @@
 
 不用写 recipe 代码，也不用学一套构建 DSL。项目继续用它的 CMake、Meson 或 Makefile，Celer 负责 configure、build、install 这几步。加一个库或改一个选项，是改配置，不是写程序。
 
-完整字段见 [端口配置](./base_practice_port.md)。
+完整字段见 [端口配置](./best_practice_port.md)。
 
 ### 2. 平台 × 项目 × 构建类型隔离
 
@@ -45,7 +45,7 @@ celer configure --platform=aarch64-linux-ubuntu-22.04-gcc-11.5.0
 
 不需要 profile，也不需要命名约定：两个目标可以在同一台机器上共存，互不污染。
 
-详见 [平台配置](./base_practice_platform.md)。
+详见 [平台配置](./best_practice_platform.md)。
 
 ### 3. 可复现性来自构造：meta → hash
 
@@ -85,7 +85,7 @@ celer deploy --export-dag=dag.json  # 导出构建计划，用于分布式编译
 | 制品（pkgcache） | 以 meta hash 为键的构建产物，通过文件系统（FS）或 MinIO 后端共享 |
 | 开发缓存（devcache） | devDep/hostDep 的构建产物，放在 `~/celer/<host>-dev`，跨工作区复用 |
 
-详见 [PkgCache](./base_practice_pkgcache.md)。
+详见 [PkgCache](./best_practice_pkgcache.md)。
 
 ## 🎯 谁适合用
 

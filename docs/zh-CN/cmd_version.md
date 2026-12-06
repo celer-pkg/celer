@@ -1,25 +1,26 @@
-# Version 命令
+# Version
 
-`version` 命令用于打印当前 Celer 版本和 CMake 工具链快速用法提示。
+打印 Celer 版本。
 
 ## 命令语法
 
 ```shell
-celer version
+celer version [-s]
 ```
 
 ## 重要行为
 
-- 无需参数和 flag。
-- 输出包含 Celer 版本字符串。
-- 输出包含 `toolchain_file.cmake` 在 CMake 中的使用示例。
+- `--short` 只输出版本号，便于脚本和 CI 比较。
+
+## 命令选项
+
+| 选项 | 说明 |
+| --- | --- |
+| `-s, --short` | 只输出版本号 |
 
 ## 常用示例
 
 ```shell
 celer version
+celer version -s
 ```
-
-## 说明
-
-- 输出中的工具链路径来自当前工作区路径解析结果。

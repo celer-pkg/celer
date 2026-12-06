@@ -1,52 +1,32 @@
-# Update Command
+# Update
 
-The `update` command updates conf/ports repositories or updates source repositories for specified ports.
+Update the conf repo, the ports repo, or third-party source repositories.
 
 ## Command Syntax
 
 ```shell
-celer update [flags] [name@version...]
+celer update [<name@version>...] [flags]
 ```
 
 ## Important Behavior
 
-- `--conf-repo` and `--ports-repo` are mutually exclusive.
-- When `--conf-repo` or `--ports-repo` is set, positional port arguments (`name@version...`) are not allowed.
-- `--recursive` is only valid for port update mode and cannot be combined with `--conf-repo`/`--ports-repo`.
-- If neither repo flag is set, you must provide at least one port.
-- Port source update requires existing `buildtrees/<name@version>/src`.
-- Port source update works only for git-based ports (`url` ending with `.git`).
-- `--recursive` updates dependencies recursively for port updates.
+- Without package names it updates repos; with package names it updates those ports' sources.
 
 ## Command Options
 
-| Option       | Short | Type    | Description                             |
-|--------------|-------|---------|-----------------------------------------|
-| --conf-repo  | -c    | boolean | Update `conf/` repository               |
-| --ports-repo | -p    | boolean | Update `ports/` repository              |
-| --force      | -f    | boolean | Force update (overwrite local changes)  |
-| --recursive  | -r    | boolean | Recursive dependency update (ports)     |
+| Option | Description |
+| --- | --- |
+| `-c, --conf-repo` | update the conf repo |
+| `-p, --ports-repo` | update the ports repo |
+| `-r, --recursive` | update dependencies recursively |
+| `-f, --force` | force update, overwriting local changes |
 
 ## Common Examples
 
 ```shell
-# Update conf repo
 celer update --conf-repo
-
-# Update ports repo
 celer update --ports-repo
-
-# Update one port source repo
-celer update ffmpeg@3.4.13
-
-# Update port and dependency repos recursively
+celer update zlib@1.3.1
 celer update --recursive ffmpeg@3.4.13
-
-# Force update conf repo
-celer update --conf-repo --force
+celer update --force boost@1.82.0
 ```
-
-## Notes
-
-- Git must be available in environment.
-- For PowerShell command arguments, escaped backticks in package names are cleaned automatically.

@@ -5,10 +5,10 @@ PkgCache stores build artifacts, source repos, and downloaded files. Pick **one*
 - **fs**: a local directory, or an NFS / SMB mount
 - **minio**: S3-compatible object storage
 
-- [Cache Build Artifacts](base_practice_pkgcache_artifacts.md)
-- [Cache Source Repositories](base_practice_pkgcache_repos.md)
-- [Cache Downloaded Files](base_practice_pkgcache_downloads.md)
-- [Cache Python Wheels](base_practice_pkgcache_python_wheels.md)
+- [Cache Build Artifacts](best_practice_pkgcache_artifacts.md)
+- [Cache Source Repositories](best_practice_pkgcache_repos.md)
+- [Cache Downloaded Files](best_practice_pkgcache_downloads.md)
+- [Cache Python Wheels](best_practice_pkgcache_python_wheels.md)
 
 ## fs
 
@@ -56,12 +56,14 @@ is up to you — the MinIO Console, your own IaC (Terraform / Ansible), or the
 script shipped here. **This section is a recommendation, not a requirement:**
 
 - Recommended: restrict that credential with `celer-minio-policy.json` (read,
-  upload and overwrite allowed; delete denied). The file can be imported through
-  the Console or loaded with `mc admin policy create`; the script is not required.
-- Recommended: enable object locking (i.e. versioning) on the `celer-cache` bucket.
-- "celer never deletes objects" is a **code-level guarantee** (the client has no
-  delete path at all) and does not depend on any policy; the policy only extends
-  that rule to the credential itself.
+  upload and overwrite allowed; delete limited to the `artifacts-*/` prefix). The
+  file can be imported through the Console or loaded with `mc admin policy create`;
+  the script is not required.
+- Do not enable object locking (versioning) on `celer-cache`; Celer creates the
+  bucket without it and the policy denies changing versioning.
+- Celer does not delete objects by default. Only when `pkgcache.keep_artifact_count`
+  is set does pruning remove old artifacts under `artifacts-*/`; `repos/` and
+  `downloads/` are never touched.
 
 If you would rather not do this by hand, the script in this repository does it in
 one go:
@@ -81,8 +83,8 @@ cd deploy/minio
 
 The script does three things (idempotent, safe to re-run):
 
-1. creates the bucket `celer-cache` (`--with-lock`, i.e. object locking = versioning)
-2. writes `celer-minio-policy.json` as the policy `celer-append-only` (read, upload and overwrite allowed; delete denied)
+1. creates the bucket `celer-cache` (a plain bucket, no object lock)
+2. writes `celer-minio-policy.json` as the policy `celer-append-only` (read, upload and overwrite allowed; delete limited to `artifacts-*/`)
 3. creates the credential `celer-pkgcache` with that policy attached, then prints the matching `celer configure` command
 
 Run the printed command once:
@@ -95,9 +97,9 @@ celer configure --pkgcache-minio-host=http://minio.example.com:9000 \
 
 Notes:
 
-- The script needs MinIO **administrator** credentials, used only to create the bucket, policy and credential. They are never written to `celer.toml` and never echoed (`--dry-run` prints the `mc` commands without running them).
+- The script needs MinIO **administrator** credentials, used only to create the bucket, policy and credential. They are never written to `celer.toml` and never echoed.
 - The credential is a plain MinIO user (Console: *Identity → Users → celer-pkgcache*), not a service account.
-- It can read, upload and overwrite. Deletion is **scoped to `artifacts-*/`** so celer can prune expired artifacts, and cannot touch `repos/`, `downloads/` or `celers/`; deleting anything else stays a manual administrator action.
+- It can read, upload and overwrite. Deletion is **scoped to `artifacts-*/`** so celer can prune expired artifacts, and cannot touch `repos/`, `downloads/` or `clients/`; deleting anything else stays a manual administrator action.
 - More details (`--rotate`, verification, admin deletion): [`deploy/minio/README.md`](../../deploy/minio/README.md).
 
 ## Options
@@ -111,13 +113,13 @@ celer configure --pkgcache-readonly=true
 | Field | Description |
 |------|-------------|
 | `pkgcache.readonly` | Only controls *writing*: `true` keeps the cache read-only |
-| `pkgcache.keep_artifact_count` | Newest artifacts kept per port; older ones are pruned after each store. Unset disables pruning. |
+| `pkgcache.keep_artifact_count` | Newest N source versions kept per port; older artifacts of a kept version are pruned too. Unset disables pruning. |
 | `pkgcache.fs.dir` | Cache root. Must already exist. |
 | `pkgcache.minio.host` / `access_key` / `secret_key` | S3 endpoint and credentials |
 
 ## Layout
 
-fs writes under `dir`. minio writes into bucket `celer-cache`. Same prefixes:
+fs writes under `dir`. minio writes into bucket `celer-cache`. Prefixes match except for the client directory:
 
 ```text
 artifacts-v0.2.x/   # artifacts, shared by Celer v0.2.x patch releases
@@ -125,3 +127,5 @@ repos/              # source repos
 downloads/          # downloaded files
 python-wheels/      # pip wheels for build_tools python libraries
 ```
+
+Client binaries live under `clients/` in both backends.

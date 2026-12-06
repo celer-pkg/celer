@@ -33,8 +33,8 @@ When CUDA is detected, Celer automatically adds the following configurations to 
 
 Add CUDA toolkit to your project dependencies:
 
-```toml
-[project]
+``````toml
+# conf/projects/<project>/project.toml
 ports = [
     "cuda_toolkit@12.9.1",
     # ... other dependencies
@@ -126,9 +126,9 @@ Celer automatically sets `CMAKE_CUDA_FLAGS_INIT` with the following flags:
 
 - `-Wno-deprecated-gpu-targets` - Suppress warnings about deprecated GPU architectures
 - `--forward-unknown-opts` - Forward unknown options to the host compiler
-- `--forward-slash-prefix-opts` - Forward slash-prefixed options (**Windows only**)
+- `--forward-slash-prefix-opts` - Forward slash-prefixed options
 
-> **Note**: The `--forward-slash-prefix-opts` flag is automatically added only on Windows platforms.
+> **Note**: all three flags are written to `CMAKE_CUDA_FLAGS_INIT` on every platform.
 
 These flags ensure compatibility and proper compilation across different platforms.
 
@@ -160,8 +160,8 @@ The toolchain file will automatically configure the CUDA toolset for Visual Stud
 
 If you prefer not to declare CUDA in your project dependencies, Celer can still detect it through backward compatibility mode. Simply ensure that:
 
-1. The `nvcc` compiler exists in `installed/<platform>/bin/`
-2. The `cuda_runtime.h` header exists in `installed/<platform>/include/`
+1. The `nvcc` compiler exists in `installed/<platform>/<project>/<build_type>/bin/`
+2. The `cuda_runtime.h` header exists in `installed/<platform>/<project>/<build_type>/include/`
 
 Celer will automatically detect these files and configure CUDA support.
 
@@ -172,7 +172,7 @@ Celer will automatically detect these files and configure CUDA support.
 To use a specific CUDA version, specify it in your project dependencies:
 
 ```toml
-[project]
+# conf/projects/<project>/project.toml
 ports = [
   "cuda_toolkit@12.9.1",  # Use CUDA 12.9.1
   # ... other dependencies
@@ -199,7 +199,7 @@ Celer supports installing additional CUDA libraries beyond the core toolkit:
 Install these as needed:
 
 ```bash
-celer install libcufft@12.9.1
-celer install libcurand@12.9.1
+celer install libcufft@12.3.0.29
+celer install libcurand@10.4.3.29
 # ... etc.
 ```

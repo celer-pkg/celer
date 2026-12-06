@@ -37,7 +37,7 @@ When source code needs to be prepared, Celer follows this flow:
 
 1. Check whether the current source directory already exists and is non-empty
 2. If the source directory is already usable, reuse it directly and skip repo cache lookup
-3. If the source directory does not exist and `checksum` in port.toml is not empty and the library is defined in `ports/`, try restoring from `pkgcache/repos` first
+3. If the source directory does not exist, a cache backend is configured and the library is defined in `ports/`, try restoring from `pkgcache/repos` first
 4. If there is no cache hit, fall back to the normal git clone or archive download/extract flow
 5. After the source is ready, if `pkgcache.readonly=false` and the current run is not in offline mode, package that source into repo cache
 
@@ -67,29 +67,29 @@ Notes:
 
 ### Third-Party Library Caching (Global Policy)
 
-Celer provides an **automatic, project-level caching policy** for third-party libraries, if you want to get repo from pkgcache instead of git clone, you need to fill the `checksum` in port.toml.
+Celer provides an **automatic, project-level caching policy** for third-party libraries. A non-empty `checksum` is not required to cache; filling it lets Celer verify the restored source and pin it to a commit/archive.
 
 ## Cache Keys for the Two Source Types
 
 ### 1. Git repositories
 
-For git-based sources, the cache key is the **actual checked-out commit hash**.
+For git-based sources, the cache key is **`name@version`**.
 
 Example path:
 
 ```text
-pkgcache/repos/x264@stable/31e19f92f00c7003fa115047ce50978bc98c3a0d.tar.gz
+pkgcache/repos/x264/x264@stable.tar.gz
 ```
 
 This means:
-- After the first online clone, Celer packages the source tree for that commit into repo cache
-- If a later install resolves to the same commit hash, Celer can restore it directly from cache
+- After the first online clone, Celer packages the source tree into the repo cache under `name@version`
+- A later install of the same `name@version` restores that tree and resolves `ref` inside it
 
-> If `ref` is a floating branch or tag instead of a fixed commit, Celer may still write cache after the first clone, but future runs may not reliably hit that cache before touching the remote source. For stable cache hits, it is better to write the fixed commit hash into the `checksum` field.
+> The cache key does not include `ref`: a floating branch or tag hits the cache on later installs, but `ref` is resolved inside the cached tree, which may yield an **old commit**. Write the commit hash into `checksum` to pin the source.
 
 ### 2. Source archives
 
-For archive-based sources, the cache key is the **archive `sha256` checksum**.
+Archive-based sources use the same **`name@version`** key; `checksum` only verifies the restored archive.
 
 Example:
 
@@ -98,13 +98,12 @@ Example:
 	url = "https://example.com/x264-20250101.tar.gz"
 	ref = "20250101"
 	checksum = "3147391d946bb4b6c68edd901f2add6ac1f31f8c"
-	cache_repo = true
 ```
 
 Example path:
 
 ```text
-pkgcache/repos/x264@stable/3147391d946bb4b6c68edd901f2add6ac1f31f8c.tar.gz
+pkgcache/repos/x264/x264@stable.tar.gz
 ```
 
 These scenarios are similar to git repositories. The real goal is the same: keep source access stable even when the network is restricted.
@@ -116,11 +115,9 @@ These scenarios are similar to git repositories. The real goal is the same: keep
 Celer tries repo cache before clone/download when all of these are true:
 
 - a pkgcache backend is configured
-- `checksum` in port.toml is not empty
 - The current library is defined in `ports/` directory (checked via `shouldCacheRepo()`)
 - The current source directory does not exist, or it exists but is empty
 - The current package is not a virtual port (`url != "_"`)
-- There is a usable `ref` or `checksum` to locate the cache entry
 
 ### When does Celer write repo cache?
 
@@ -129,7 +126,6 @@ Celer writes the prepared source tree into `pkgcache/repos` when all of these ar
 - a pkgcache backend is configured
 - `pkgcache.readonly=false`
 - The current library is defined in `ports/` directory (checked via `shouldCacheRepo()`)
-- `checksum` in port.toml is not empty
 - The current run is not in offline mode
 - Clone / download / extraction has completed successfully
 
@@ -147,7 +143,6 @@ ports/
 
 For example, `x264@stable` must exist as `ports/x/x264/stable/port.toml` to be eligible for caching. This automatic policy simplifies cache management - you don't need explicit configuration to enable caching for third-party libraries, they are automatically cached if:
 1. Defined in `ports/` directory
-2. Have a non-empty `checksum` in their port configuration
 3. Other conditions are met (cache not read-only, online mode, etc.)
 
 Project-specific overrides defined in `conf/projects/` are **excluded** from repo caching and will always perform fresh clones/downloads to ensure project customizations are respected.
@@ -156,33 +151,30 @@ Project-specific overrides defined in `conf/projects/` are **excluded** from rep
 
 Common cases include:
 
-- `checksum` in port.toml is empty or not exist in `pkgcache/repos`
 - the pkgcache.fs dir does not exist
 - The current library is a project-specific override defined in `conf/projects/`
 - The source directory already exists and is non-empty, so Celer reuses it directly
-- No cache entry exists for the requested commit / checksum
 - Offline mode is enabled
 
 ## Directory Layout
 
-Repo cache entries are organized by `name@version` under `pkgcache/repos`:
+Repo cache entries are grouped by port name and named by `name@version` under `pkgcache/repos`:
 
 ```text
 /home/test/pkgcache/
     └── repos
-        ├── x264@stable
-        │   ├── 31e19f92f00c7003fa115047ce50978bc98c3a0d.tar.gz
-        │   └── 3147391d946bb4b6c68edd901f2add6ac1f31f8c.tar.gz
-        ├── ffmpeg@6.1.1
-        │   └── 1f2e3d4c....tar.gz
-        └── opencv@4.10.0
-            └── aabbccdd....tar.gz
+        ├── x264/
+        │   └── x264@stable.tar.gz
+        ├── ffmpeg/
+        │   └── ffmpeg@6.1.1.tar.xz
+        └── opencv/
+            └── opencv@4.10.0.tar.gz
 ```
 
 Breakdown:
 - The first level is the fixed `repos` folder
-- The second level is the library name and version, for example `x264@stable`
-- The third level is a `.tar.gz` file named by the cache key
+- The second level is the port name, for example `x264`
+- The third level is `<name@version>` plus the original extension (`.tar.gz` for git, `.zip` / `.tar.xz` for archives)
 
 ## How It Works with Artifact Cache
 
@@ -201,7 +193,7 @@ These two mechanisms do not conflict. They complement each other:
 
 - **Repo cache does not contain final install outputs**: A repo cache hit does not mean the build can be skipped
 - **An existing source directory has higher priority**: If `buildtrees/.../src` already exists and is non-empty, Celer reuses it instead of restoring repo cache
-- **Lock source versions for reliable hits**: To get stable repo cache hits across workspaces, provide fixed commits or checksums in your third-party `port.toml`
+- **Lock source versions**: the key is `name@version`, so floating branches/tags restore the cached old commit; write `checksum` to pin the source
 
 ## Recommended Setup
 

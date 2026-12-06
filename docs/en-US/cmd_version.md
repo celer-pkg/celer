@@ -1,25 +1,26 @@
-# Version Command
+# Version
 
-The `version` command prints current Celer version and quick CMake toolchain usage hints.
+Print the Celer version.
 
 ## Command Syntax
 
 ```shell
-celer version
+celer version [-s]
 ```
 
 ## Important Behavior
 
-- No flags or arguments are required.
-- Output includes Celer version string.
-- Output includes workspace `toolchain_file.cmake` usage examples for CMake.
+- `--short` prints only the version number, for scripts and CI.
 
-## Example
+## Command Options
+
+| Option | Description |
+| --- | --- |
+| `-s, --short` | print only the version number |
+
+## Common Examples
 
 ```shell
 celer version
+celer version -s
 ```
-
-## Notes
-
-- The toolchain path shown is resolved from current workspace location.

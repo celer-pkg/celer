@@ -1,6 +1,6 @@
-# Tree Command
+# Tree
 
-The `tree` command prints dependency trees for a package or a project.
+Print the dependency tree of a package or project, checking circular dependencies and version conflicts.
 
 ## Command Syntax
 
@@ -10,27 +10,18 @@ celer tree <target> [flags]
 
 ## Important Behavior
 
-- Exactly one target is required.
-- If target contains `@`, it is treated as a package.
-- Otherwise, target is treated as a project name.
-- Command validates circular dependencies and version conflicts before printing.
-- By default, both runtime and dev dependencies are shown.
+- `<target>` is either `name@version` or a project name.
 
 ## Command Options
 
-| Option        | Type    | Description                            |
-|---------------|---------|----------------------------------------|
-| --hide-dev    | boolean | Hide dev dependencies in the tree view |
+| Option | Description |
+| --- | --- |
+| `--hide-dev` | hide dev dependencies |
 
 ## Common Examples
 
 ```shell
-# Package dependency tree
-celer tree ffmpeg@5.1.6
-
-# Package tree without dev dependencies
-celer tree ffmpeg@5.1.6 --hide-dev
-
-# Project dependency tree
-celer tree project_test_02
+celer tree boost@1.87.0
+celer tree my_first_project
+celer tree opencv@4.11.0 --hide-dev
 ```
