@@ -163,6 +163,9 @@ type BuildConfig struct {
 	CXXStandard_Linux   string `toml:"cxx_standard_linux,omitempty"`
 	CXXStandard_Darwin  string `toml:"cxx_standard_darwin,omitempty"`
 
+	// Compiler features that must be supported by the toolchain.
+	CompilerFeatures []string `toml:"compiler_features,omitempty"`
+
 	// Build Type
 	BuildType         string `toml:"build_type,omitempty"`
 	BuildType_Windows string `toml:"build_type_windows,omitempty"`

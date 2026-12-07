@@ -34,6 +34,7 @@ Let's look at an example port.toml file: **ports/glog/0.6.0/port.toml**:
   build_static_option = "--with-static"       # optional field (makefiles only), default is --enable-static
   c_standard          = "c99"                 # optional field
   cxx_standard        = "cxx17"               # optional field
+  compiler_features   = ["span", "ranges"]    # optional field, gate on real compiler features
   envs                = [...]                 # optional field
   include_dirs        = [...]                 # optional field, additional header search directories
   lib_dirs            = [...]                 # optional field, additional library search directories
@@ -199,6 +200,12 @@ The following are fields and their descriptions:
 &emsp;&emsp;Optional, default is empty, they are used to override the c and c++ standard value that defined in global **celer.toml**.
 - c_standard's candicated values：**c90**, **c99**, **c11**, **c17**, **c23**；  
 - cxx_standard's candicated values：**c++11**、**c++14**、**c++17**、**c++20**；
+
+### compiler_features
+
+&emsp;&emsp;Optional, a list of features the toolchain compiler must actually support. Each entry is either a standard header (for example `"span"`, `"ranges"`) or a feature-test macro, optionally with a minimum value (for example `"__cpp_lib_constexpr_string>=201907"`). Before building, celer compiles a tiny probe with the toolchain using `cxx_standard` (or the toolchain's default standard); when a feature is missing the build fails early with a clear message instead of a confusing compiler error.
+
+&emsp;&emsp;Unlike `toolchain_version`, this gates on compiler capability rather than a toolchain name/version, so the same build_config works across gcc, clang and msvc (including future macOS toolchains).
 
 ### build_type
 
