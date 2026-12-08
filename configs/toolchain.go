@@ -295,8 +295,17 @@ func (t Toolchain) GetCXXFILT() string                   { return t.CXXFILT }
 func (t Toolchain) GetMSVC() *context.MSVC               { return &t.MSVC }
 func (t Toolchain) GetAbsDir() string                    { return t.abspath }
 func (t Toolchain) GetRootDir() string                   { return t.rootDir }
+func (t Toolchain) GetCXXCompilerTarget() string         { return t.CXXCompilerTarget }
+
 func (t Toolchain) GetCrosstoolPrefixPath() string {
 	return filepath.Join(t.abspath, t.CrosstoolPrefix)
+}
+
+func (t Toolchain) GetBuiltinCXXFlags() []string {
+	if t.toolchain == nil {
+		return nil
+	}
+	return t.toolchain.CXXFlags()
 }
 
 func (t Toolchain) cmakeSystemName() string {

@@ -33,7 +33,8 @@ Let's look at an example port.toml file: **ports/glog/0.6.0/port.toml**:
   build_shared_option = "--with-shared"       # optional field (makefiles only), default is --enable-shared
   build_static_option = "--with-static"       # optional field (makefiles only), default is --enable-static
   c_standard          = "c99"                 # optional field
-  cxx_standard        = "cxx17"               # optional field
+  cxx_standard        = "c++20"               # optional field
+  compiler_features   = ["span", "ranges"]    # optional field, gate on real compiler features
   envs                = [...]                 # optional field
   include_dirs        = [...]                 # optional field, additional header search directories
   lib_dirs            = [...]                 # optional field, additional library search directories
@@ -199,6 +200,18 @@ The following are fields and their descriptions:
 &emsp;&emsp;Optional, default is empty, they are used to override the c and c++ standard value that defined in global **celer.toml**.
 - c_standard's candicated values：**c90**, **c99**, **c11**, **c17**, **c23**；  
 - cxx_standard's candicated values：**c++11**、**c++14**、**c++17**、**c++20**；
+
+### compiler_features
+
+&emsp;&emsp;Optional, a list of C++ features the toolchain compiler must actually support. Before a source build, celer compiles a tiny probe with the toolchain using `cxx_standard` (or the toolchain's default standard); when a feature is missing the build fails early with a clear message instead of a confusing compiler error. Prebuilt and nobuild configs are not checked because they never compile.
+
+&emsp;&emsp;Each entry is one of:
+- a standard header, with or without angle brackets: `"span"`, `"<ranges>"`, `"bits/stdc++.h"`;
+- a feature-test macro, i.e. a name starting with `_`, optionally with a numeric minimum: `"__cpp_lib_bit_cast"`, `"__cpp_lib_constexpr_string>=201907"`, `"_MSC_VER>=1920"`.
+
+&emsp;&emsp;Invalid entries (for example `"span>=2020"`, `"__cpp_lib_span>="` or an empty string) are rejected when the port configuration is validated. The probe is compiled with the same toolchain environment and flags as the real build (including sysroot, compiler target, toolchain envs and MSVC include paths), so a failure means the build would fail too. Compared with `toolchain_version`, this gates on compiler capability rather than a toolchain name/version, so the same build_config works across gcc, clang and msvc (including future macOS toolchains).
+
+&emsp;&emsp;Note: feature-test macros are looked up after including `<version>` when available, so minimum-version checks are most reliable with C++20 libraries; for older libstdc++ pair the macro with a header entry if needed. The probe uses `cxx_standard`; if the build overrides the standard through `options` or `envs`, keep `cxx_standard` in sync so the probe tests the same standard.
 
 ### build_type
 

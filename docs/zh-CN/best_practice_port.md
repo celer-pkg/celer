@@ -42,7 +42,8 @@
   build_shared_option = "--with-shared"   # 可选字段（仅 makefiles），默认 --enable-shared
   build_static_option = "--with-static"   # 可选字段（仅 makefiles），默认 --enable-static
   c_standard = "c99"                      # 可选字段
-  cxx_standard = "cxx17"                  # 可选字段
+  cxx_standard = "c++20"                  # 可选字段
+  compiler_features = ["span", "ranges"]  # 可选字段，按编译器真实能力门控
   envs = []                               # 可选字段
   include_dirs = []                       # 可选字段，额外头文件搜索目录
   lib_dirs = []                           # 可选字段，额外库文件搜索目录
@@ -209,6 +210,18 @@
 &emsp;&emsp;可选配置，默认值为空，分别用于指定 c 和 c++ 标准。
 - c_standard 的候选值：**c90**, **c99**, **c11**, **c17**, **c23**;
 - cxx_standard 的候选值：**c++11**、**c++14**、**c++17**、**c++20**；
+
+### compiler_features
+
+&emsp;&emsp;可选配置，声明工具链编译器必须真实支持的 C++ 特性列表。源码构建前 celer 会用 `cxx_standard`（或工具链默认标准）编译一个小探测程序，缺少特性时提前给出明确错误，而不是让编译过程报出难以理解的错误。`prebuilt` 和 `nobuild` 配置不执行检查，因为它们不编译。
+
+&emsp;&emsp;每一项可以是：
+- 标准头文件，带或不带尖括号均可：`"span"`、`"<ranges>"`、`"bits/stdc++.h"`；
+- 特性测试宏，即以下划线开头的名称，可选带数值最低版本：`"__cpp_lib_bit_cast"`、`"__cpp_lib_constexpr_string>=201907"`、`"_MSC_VER>=1920"`。
+
+&emsp;&emsp;非法项（例如 `"span>=2020"`、`"__cpp_lib_span>="` 或空字符串）会在端口配置校验阶段被拒绝。探针使用与真实构建相同的工具链环境与参数（包括 sysroot、compiler target、工具链 envs 和 MSVC include 路径），因此探针失败意味着真实构建也会失败。与 `toolchain_version` 不同，它按编译器能力而不是工具链名字/版本门控，因此同一份 build_config 可以同时适用于 gcc、clang、msvc（以及未来的 macOS 工具链）。
+
+&emsp;&emsp;注意：特性测试宏会在可用时先 include `<version>` 再检查，因此最低版本检查在 C++20 及以上的标准库上最可靠；对于较老的 libstdc++，可同时列出一个头文件项。探针使用 `cxx_standard`；如果构建通过 `options` 或 `envs` 修改了标准，请同步设置 `cxx_standard`，确保探针测试的是同一个标准。
 
 ### build_type
 
