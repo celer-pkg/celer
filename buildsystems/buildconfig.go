@@ -362,6 +362,13 @@ func (b *BuildConfig) Validate() error {
 		return fmt.Errorf("cxx_standard should be one of %s", strings.Join(CXXStandards, ", "))
 	}
 
+	// Validate compiler_features before any build starts.
+	for _, feature := range b.CompilerFeatures {
+		if _, err := parseCompilerFeature(feature); err != nil {
+			return err
+		}
+	}
+
 	return nil
 }
 
@@ -981,22 +988,22 @@ func (b *BuildConfig) buildLibraryType() libraryType {
 	return libraryType
 }
 
-func (b *BuildConfig) parseBuildSystem(value string) (name, version string, hasVersion bool, err error) {
-	value = strings.TrimSpace(value)
-	if value == "" {
+func (b *BuildConfig) parseBuildSystem(buildSystem string) (name, version string, hasVersion bool, err error) {
+	buildSystem = strings.TrimSpace(buildSystem)
+	if buildSystem == "" {
 		return "", "", false, fmt.Errorf("build_system is empty for %s, it should be one of %s",
 			b.PortConfig.PortFile, strings.Join(buildSystems, ", "))
 	}
 
-	if strings.Count(value, "@") > 1 {
-		return "", "", false, fmt.Errorf("invalid build_system format: %q", value)
+	if strings.Count(buildSystem, "@") > 1 {
+		return "", "", false, fmt.Errorf("invalid build_system format: %q", buildSystem)
 	}
 
-	name, version, hasVersion = strings.Cut(value, "@")
+	name, version, hasVersion = strings.Cut(buildSystem, "@")
 	name = strings.TrimSpace(name)
 	version = strings.TrimSpace(version)
 	if hasVersion && version == "" {
-		return "", "", false, fmt.Errorf("invalid build_system format: %q", value)
+		return "", "", false, fmt.Errorf("invalid build_system format: %q", buildSystem)
 	}
 
 	return name, version, hasVersion, nil
