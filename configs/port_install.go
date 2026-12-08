@@ -666,6 +666,12 @@ func (p *Port) installFromSource(options InstallOptions) error {
 		return err
 	}
 
+	// Fail early when the toolchain cannot actually compile the features this
+	// port requires, instead of emitting confusing compiler errors later.
+	if err := p.MatchedConfig.CheckCompilerFeatures(); err != nil {
+		return fmt.Errorf("%s: %w", p.NameVersion(), err)
+	}
+
 	// Install all dependencies for current port.
 	if err := p.installAllDependencies(options); err != nil {
 		return err

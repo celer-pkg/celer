@@ -389,7 +389,12 @@ func (t Toolchain) buildEnvVars(rootfs context.RootFS, buildsystem string, portE
 		}
 	}
 	appendEnv("AS", t.GetAS())
-	appendEnv("FC", t.GetFC())
+	// Fortran don't use the generated toolchain file. It'll check the sysroot when execute link.
+	fc := t.GetFC()
+	if fc != "" && rootfs != nil {
+		fc += " --sysroot=" + rootfs.GetAbsDir()
+	}
+	appendEnv("FC", fc)
 	appendEnv("RANLIB", t.GetRANLIB())
 	appendEnv("AR", t.GetAR())
 	appendEnv("LD", t.GetLD())

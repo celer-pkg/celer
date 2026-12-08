@@ -364,6 +364,21 @@ func (c cmake) Install(options []string) error {
 	executor := cmd.NewExecutor(title, "cmake", args...)
 	executor.SetWorkDir(c.PortConfig.BuildDir)
 	executor.SetLogPath(c.GetLogPath("install"))
+
+	// Some projects run CMake again from their install script (for example to
+	// verify the generated package config, e.g. adios2).
+	// That sub-project does not use our toolchain file, so export the target
+	// compilers or it falls back to host tools (and fails when linking with the sysroot).
+	if rootfs := c.Ctx.Platform().GetRootFS(); rootfs != nil {
+		toolchain := c.Ctx.Platform().GetToolchain()
+		sysroot := rootfs.GetAbsDir()
+		executor.SetEnv("CC", toolchain.GetCC()+" --sysroot="+sysroot)
+		executor.SetEnv("CXX", toolchain.GetCXX()+" --sysroot="+sysroot)
+		if fc := toolchain.GetFC(); fc != "" {
+			executor.SetEnv("FC", fc+" --sysroot="+sysroot)
+		}
+	}
+
 	if err := executor.Execute(); err != nil {
 		return err
 	}

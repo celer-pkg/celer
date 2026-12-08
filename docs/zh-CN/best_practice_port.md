@@ -43,6 +43,7 @@
   build_static_option = "--with-static"   # 可选字段（仅 makefiles），默认 --enable-static
   c_standard = "c99"                      # 可选字段
   cxx_standard = "cxx17"                  # 可选字段
+  compiler_features = ["span", "ranges"]  # 可选字段，按编译器真实能力门控
   envs = []                               # 可选字段
   include_dirs = []                       # 可选字段，额外头文件搜索目录
   lib_dirs = []                           # 可选字段，额外库文件搜索目录
@@ -209,6 +210,12 @@
 &emsp;&emsp;可选配置，默认值为空，分别用于指定 c 和 c++ 标准。
 - c_standard 的候选值：**c90**, **c99**, **c11**, **c17**, **c23**;
 - cxx_standard 的候选值：**c++11**、**c++14**、**c++17**、**c++20**；
+
+### compiler_features
+
+&emsp;&emsp;可选配置，声明工具链编译器必须真实支持的特性列表。每一项可以是标准头文件（如 `"span"`、`"ranges"`），也可以是特性测试宏，并可选带最低版本（如 `"__cpp_lib_constexpr_string>=201907"`）。构建前 celer 会用 `cxx_standard`（或工具链默认标准）编译一个小探测程序，缺少特性时提前给出明确错误，而不是让编译过程报出难以理解的错误。
+
+&emsp;&emsp;与 `toolchain_version` 不同，它按编译器能力而不是工具链名字/版本门控，因此同一份 build_config 可以同时适用于 gcc、clang、msvc（以及未来的 macOS 工具链）。
 
 ### build_type
 
