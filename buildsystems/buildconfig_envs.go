@@ -181,7 +181,10 @@ func (b *BuildConfig) setupEnvs() {
 		b.setupPkgConfig()      // Setup pkg-config.
 		b.setupRuntimePath()    // Some python extensions tool can not build with $ORIGIN/../lib
 		b.setupPythonEnvs()     // Expost PYTHONUSERBASE and PYTHONPATH for Python.
-	} else if b.ApplyEnvs {
+	} else if b.ApplyEnvs || b.hasPythonBuildTool() {
+		// Set(ENV{PYTHONPATH}) in toolchain_file.cmake only reaches the configure process,
+		// not `cmake --build` process. Ports that run python build tools from generated
+		// build rules need PYTHONPATH in the real build process, whether or not apply_envs is set.
 		b.setupPythonEnvs() // Expost PYTHONUSERBASE and PYTHONPATH for Python.
 	}
 
@@ -450,6 +453,16 @@ func (b *BuildConfig) appendPortDirs() {
 
 func (b *BuildConfig) rollbackEnvs() {
 	b.envBackup.rollback()
+}
+
+func (b *BuildConfig) hasPythonBuildTool() bool {
+	for _, tool := range b.BuildTools {
+		tool = strings.TrimSpace(tool)
+		if strings.HasPrefix(tool, "python3:") || strings.HasPrefix(tool, "python:") {
+			return true
+		}
+	}
+	return false
 }
 
 func (b *BuildConfig) appendIncludeDir(includeDir string) {

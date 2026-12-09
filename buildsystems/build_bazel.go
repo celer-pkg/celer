@@ -13,7 +13,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/celer-pkg/celer/internal/cmd"
 	"github.com/celer-pkg/celer/internal/fileio"
 	"github.com/celer-pkg/celer/internal/logger"
 )
@@ -204,7 +203,7 @@ func (b bazel) Configure(options []string) error {
 		scripts := strings.Join(b.CustomConfigure, " && ")
 		scripts = b.expandVariables(scripts)
 		title := fmt.Sprintf("[configure %s]", b.PortConfig.nameVersion())
-		executor := cmd.NewExecutor(title, scripts)
+		executor := b.newExecutor(title, scripts)
 		executor.SetLogPath(b.GetLogPath("configure"))
 		executor.SetWorkDir(b.PortConfig.SrcDir)
 		if err := executor.Execute(); err != nil {
@@ -235,7 +234,7 @@ func (b bazel) Build(options []string) error {
 		scripts := strings.Join(b.CustomBuild, " && ")
 		scripts = b.expandVariables(scripts)
 		title := fmt.Sprintf("[build %s]", b.PortConfig.nameVersion())
-		executor := cmd.NewExecutor(title, scripts)
+		executor := b.newExecutor(title, scripts)
 		executor.SetLogPath(b.GetLogPath("build"))
 		executor.SetWorkDir(b.PortConfig.SrcDir)
 		if err := executor.Execute(); err != nil {
@@ -257,7 +256,7 @@ func (b bazel) Build(options []string) error {
 	args = append(args, fmt.Sprintf("--jobs=%d", b.PortConfig.Jobs))
 
 	title := fmt.Sprintf("[build %s]", b.PortConfig.nameVersion())
-	executor := cmd.NewExecutor(title, "bazel", b.startupArgs(args...)...)
+	executor := b.newExecutor(title, "bazel", b.startupArgs(args...)...)
 	executor.SetLogPath(b.GetLogPath("build"))
 	executor.SetWorkDir(b.PortConfig.SrcDir)
 	if err := executor.Execute(); err != nil {
@@ -269,7 +268,7 @@ func (b bazel) Build(options []string) error {
 
 func (b bazel) shutdownServer() {
 	title := fmt.Sprintf("[bazel shutdown %s]", b.PortConfig.nameVersion())
-	shutdown := cmd.NewExecutor(title, "bazel", b.startupArgs("shutdown")...)
+	shutdown := b.newExecutor(title, "bazel", b.startupArgs("shutdown")...)
 	shutdown.SetWorkDir(b.PortConfig.SrcDir)
 	shutdown.Execute()
 
@@ -291,7 +290,7 @@ func (b bazel) Install(options []string) error {
 		scripts := strings.Join(b.CustomInstall, " && ")
 		scripts = b.expandVariables(scripts)
 		title := fmt.Sprintf("[install %s]", b.PortConfig.nameVersion())
-		executor := cmd.NewExecutor(title, scripts)
+		executor := b.newExecutor(title, scripts)
 		executor.SetLogPath(b.GetLogPath("install"))
 		executor.SetWorkDir(b.PortConfig.SrcDir)
 		if err := executor.Execute(); err != nil {
@@ -416,7 +415,7 @@ func (b bazel) declaredOutputs() ([]bazelOutput, error) {
 	args = append(args, exclusions...)
 
 	title := fmt.Sprintf("[cquery %s]", b.PortConfig.nameVersion())
-	executor := cmd.NewExecutor(title, "bazel", b.startupArgs(args...)...)
+	executor := b.newExecutor(title, "bazel", b.startupArgs(args...)...)
 	executor.SetWorkDir(b.PortConfig.SrcDir)
 	out, err := executor.ExecuteOutput()
 	if err != nil {
