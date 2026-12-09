@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 
 	"github.com/celer-pkg/celer/internal/cmd"
 	"github.com/celer-pkg/celer/internal/fileio"
@@ -90,6 +91,12 @@ func (c Clone) execGit(title, command string) error {
 
 func (c Clone) cloneArgs(depth int) []string {
 	args := []string{"clone"}
+	if runtime.GOOS == "windows" {
+		// Repos like qtwebengine contain paths exceeding the 260-char MAX_PATH
+		// limit on Windows; -c applies core.longpaths to the cloned repo and
+		// its initial checkout.
+		args = append(args, "-c", "core.longpaths=true")
+	}
 	if c.repoRef != "" {
 		args = append(args, "--branch", c.repoRef)
 	}

@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 
@@ -470,6 +471,26 @@ func InitAsLocalRepo(repoDir, target string) error {
 	cmd.Env = gitEnv
 	if err := runTask("init", cmd); err != nil {
 		return fmt.Errorf("failed to git init repo: %s -> %w", output, err)
+	}
+
+	// This repo only tracks file changes for extracted sources (e.g. the
+	// chromium sources of qtwebengine), whose paths can exceed the 260-char
+	// MAX_PATH limit on Windows and break `git add`. Enable long paths there
+	// so git can index and patch such files.
+	if runtime.GOOS == "windows" {
+		cmd = exec.Command("git", "-C", repoDir, "config", "core.longpaths", "true")
+		cmd.Env = gitEnv
+		if err := runTask("config core.longpaths", cmd); err != nil {
+			return fmt.Errorf("failed to enable core.longpaths: %w (output: %s)", err, output)
+		}
+	}
+
+	// Never rewrite line endings: the tracked files come from source archives
+	// and must stay byte-identical, or patches generated against them fail.
+	cmd = exec.Command("git", "-C", repoDir, "config", "core.autocrlf", "false")
+	cmd.Env = gitEnv
+	if err := runTask("config core.autocrlf", cmd); err != nil {
+		return fmt.Errorf("failed to disable core.autocrlf: %w (output: %s)", err, output)
 	}
 
 	// git add
