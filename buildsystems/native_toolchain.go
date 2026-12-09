@@ -41,10 +41,8 @@ func (n nativeToolchain) GetHost() string            { return "" }
 func (n nativeToolchain) GetCrosstoolPrefix() string { return "" }
 
 // C/C++ standard.
-func (n nativeToolchain) GetCStandard() string         { return "" }
-func (n nativeToolchain) GetCXXStandard() string       { return "" }
-func (n nativeToolchain) GetCXXCompilerTarget() string { return "" }
-func (n nativeToolchain) GetBuiltinCXXFlags() []string { return nil }
+func (n nativeToolchain) GetCStandard() string   { return "" }
+func (n nativeToolchain) GetCXXStandard() string { return "" }
 
 // Core compiler tools.
 func (n nativeToolchain) GetCC() string {

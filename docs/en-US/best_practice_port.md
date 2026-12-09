@@ -22,7 +22,7 @@ Let's look at an example port.toml file: **ports/glog/0.6.0/port.toml**:
   system_name_except  = "windows"             # optional selector, exclude a single system, mutually exclusive with system_name/system_names
   system_processor    = "x86_64"              # optional selector
   toolchain_name      = "gcc"                 # optional selector
-  toolchain_version   = "9.5"                 # optional selector
+  toolchain_version   = "9.5"                 # optional selector, minimum toolchain version (major.minor)
   build_type          = "release"             # optional selector, must match the build_type in celer.toml
   build_system        = "cmake"               # mandatory field, should be **cmake**, **makefiles**, **b2**, **meson**, **pip**, **custom**, etc.
   cmake_generator     = []                    # optional field, should be "Ninja", "Unix Makefiles", "Visual Studio xxx"
@@ -34,7 +34,6 @@ Let's look at an example port.toml file: **ports/glog/0.6.0/port.toml**:
   build_static_option = "--with-static"       # optional field (makefiles only), default is --enable-static
   c_standard          = "c99"                 # optional field
   cxx_standard        = "c++20"               # optional field
-  compiler_features   = ["span", "ranges"]    # optional field, gate on real compiler features
   envs                = [...]                 # optional field
   include_dirs        = [...]                 # optional field, additional header search directories
   lib_dirs            = [...]                 # optional field, additional library search directories
@@ -114,9 +113,7 @@ The following are fields and their descriptions:
 
 ### toolchain_version
 
-&emsp;&emsp;Optional selector matching the toolchain by version, comparing only the **major.minor** part (e.g. `"9.5"` matches `9.5.0`). Unset to match any version.
-
->Note: `toolchain_version` is **AND**-ed with `toolchain_name` / `system_name` / `system_processor` — all set selectors must be satisfied for the `build_config` to match.
+&emsp;&emsp;Optional selector declaring the **minimum** required toolchain version, for example `toolchain_version = "11.5"` requires a toolchain that is 11.5 or newer (a gcc-11.5 platform matches, gcc-9.5 does not). Only the **major.minor** part is compared, so the patch segment is ignored: `"9.5"`, `"9.5.0"` and `"9.5.2"` all mean "9.5 or newer". The value must be dotted numbers, unset to match any version.
 
 ### build_system
 
@@ -200,18 +197,6 @@ The following are fields and their descriptions:
 &emsp;&emsp;Optional, default is empty, they are used to override the c and c++ standard value that defined in global **celer.toml**.
 - c_standard's candicated values：**c90**, **c99**, **c11**, **c17**, **c23**；  
 - cxx_standard's candicated values：**c++11**、**c++14**、**c++17**、**c++20**；
-
-### compiler_features
-
-&emsp;&emsp;Optional, a list of C++ features the toolchain compiler must actually support. Before a source build, celer compiles a tiny probe with the toolchain using `cxx_standard` (or the toolchain's default standard); when a feature is missing the build fails early with a clear message instead of a confusing compiler error. Prebuilt and nobuild configs are not checked because they never compile.
-
-&emsp;&emsp;Each entry is one of:
-- a standard header, with or without angle brackets: `"span"`, `"<ranges>"`, `"bits/stdc++.h"`;
-- a feature-test macro, i.e. a name starting with `_`, optionally with a numeric minimum: `"__cpp_lib_bit_cast"`, `"__cpp_lib_constexpr_string>=201907"`, `"_MSC_VER>=1920"`.
-
-&emsp;&emsp;Invalid entries (for example `"span>=2020"`, `"__cpp_lib_span>="` or an empty string) are rejected when the port configuration is validated. The probe is compiled with the same toolchain environment and flags as the real build (including sysroot, compiler target, toolchain envs and MSVC include paths), so a failure means the build would fail too. Compared with `toolchain_version`, this gates on compiler capability rather than a toolchain name/version, so the same build_config works across gcc, clang and msvc (including future macOS toolchains).
-
-&emsp;&emsp;Note: feature-test macros are looked up after including `<version>` when available, so minimum-version checks are most reliable with C++20 libraries; for older libstdc++ pair the macro with a header entry if needed. The probe uses `cxx_standard`; if the build overrides the standard through `options` or `envs`, keep `cxx_standard` in sync so the probe tests the same standard.
 
 ### build_type
 

@@ -558,11 +558,16 @@ func (p Port) matchBuildConfig(config buildsystems.BuildConfig) bool {
 		}
 	}
 
-	// Filter by toolchain version if specified (compare major.minor part).
+	// Filter by toolchain version if specified: the port declares the minimum
+	// required toolchain version. Only the major.minor part is compared, the
+	// patch segment is ignored (e.g. "9.5" requires a toolchain that is 9.5
+	// or newer, so 9.5.0 and 11.5.0 match while 9.4.9 does not).
 	if config.ToolchainVersion != "" {
 		currentToolchainVersion := strings.TrimSpace(p.ctx.Platform().GetToolchain().GetVersion())
 		targetToolchainVersion := strings.TrimSpace(config.ToolchainVersion)
-		if expr.GetMinorVersion(currentToolchainVersion) != expr.GetMinorVersion(targetToolchainVersion) {
+		currentMinorVersion := expr.GetMinorVersion(currentToolchainVersion)
+		targetMinorVersion := expr.GetMinorVersion(targetToolchainVersion)
+		if expr.CompareVersion(currentMinorVersion, targetMinorVersion) < 0 {
 			return false
 		}
 	}

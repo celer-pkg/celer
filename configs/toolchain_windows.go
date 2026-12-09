@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/celer-pkg/celer/buildsystems"
@@ -314,7 +313,7 @@ func (t Toolchain) findLatestMSVCVersion(msvcDir string) (string, error) {
 	for _, entry := range entries {
 		if entry.IsDir() {
 			name := entry.Name()
-			if latest == "" || t.compareVersion(name, latest) > 0 {
+			if latest == "" || expr.CompareVersion(name, latest) > 0 {
 				latest = name
 			}
 		}
@@ -323,19 +322,6 @@ func (t Toolchain) findLatestMSVCVersion(msvcDir string) (string, error) {
 		return "", fmt.Errorf("no MSVC versions found in %s", msvcDir)
 	}
 	return latest, nil
-}
-
-func (t Toolchain) compareVersion(first, second string) int {
-	firstVersion := strings.Split(first, ".")
-	secondVersion := strings.Split(second, ".")
-	for i := 0; i < len(firstVersion) && i < len(secondVersion); i++ {
-		firstInt, _ := strconv.Atoi(firstVersion[i])
-		secondInt, _ := strconv.Atoi(secondVersion[i])
-		if firstInt != secondInt {
-			return firstInt - secondInt
-		}
-	}
-	return len(firstVersion) - len(secondVersion)
 }
 
 func (w *WindowsKit) Detect(msvc *context.MSVC) error {

@@ -31,7 +31,7 @@
   system_name_except = "windows"          # 可选选择器，排除单个系统，与 system_name/system_names 互斥
   system_processor = "x86_64"             # 可选选择器
   toolchain_name = "gcc"                  # 可选选择器
-  toolchain_version = "9.5"               # 可选选择器
+  toolchain_version = "9.5"               # 可选选择器，最低工具链版本（major.minor）
   build_type = "release"                  # 可选选择器，需与 celer.toml 中的 build_type 一致
   build_system = "cmake"                  # 必填字段，可选值：cmake、makefiles、b2、meson、pip、custom 等
   cmake_generator = []                    # 可选字段
@@ -43,7 +43,6 @@
   build_static_option = "--with-static"   # 可选字段（仅 makefiles），默认 --enable-static
   c_standard = "c99"                      # 可选字段
   cxx_standard = "c++20"                  # 可选字段
-  compiler_features = ["span", "ranges"]  # 可选字段，按编译器真实能力门控
   envs = []                               # 可选字段
   include_dirs = []                       # 可选字段，额外头文件搜索目录
   lib_dirs = []                           # 可选字段，额外库文件搜索目录
@@ -124,9 +123,7 @@
 
 ### toolchain_version
 
-&emsp;&emsp;可选选择器，按工具链版本匹配，只比较 **主次版本（major.minor）**（如 `"9.5"` 匹配 `9.5.0`）。不设置则匹配任意版本。
-
->Note: `toolchain_version` 与 `toolchain_name` / `system_name` / `system_processor` 是 **AND** 关系——必须同时满足所有已设置的选择器才会命中该 `build_config`。
+&emsp;&emsp;可选选择器，声明**最低**要求的工具链版本，例如 `toolchain_version = "11.5"` 表示工具链必须是 11.5 及以上（gcc-11.5 平台匹配，gcc-9.5 不匹配）。只比较 **主次版本（major.minor）**，补丁位被忽略：`"9.5"`、`"9.5.0"`、`"9.5.2"` 都表示「9.5 及以上」。值必须是点分数字，不设置则匹配任意版本。
 
 ### build_system
 
@@ -210,18 +207,6 @@
 &emsp;&emsp;可选配置，默认值为空，分别用于指定 c 和 c++ 标准。
 - c_standard 的候选值：**c90**, **c99**, **c11**, **c17**, **c23**;
 - cxx_standard 的候选值：**c++11**、**c++14**、**c++17**、**c++20**；
-
-### compiler_features
-
-&emsp;&emsp;可选配置，声明工具链编译器必须真实支持的 C++ 特性列表。源码构建前 celer 会用 `cxx_standard`（或工具链默认标准）编译一个小探测程序，缺少特性时提前给出明确错误，而不是让编译过程报出难以理解的错误。`prebuilt` 和 `nobuild` 配置不执行检查，因为它们不编译。
-
-&emsp;&emsp;每一项可以是：
-- 标准头文件，带或不带尖括号均可：`"span"`、`"<ranges>"`、`"bits/stdc++.h"`；
-- 特性测试宏，即以下划线开头的名称，可选带数值最低版本：`"__cpp_lib_bit_cast"`、`"__cpp_lib_constexpr_string>=201907"`、`"_MSC_VER>=1920"`。
-
-&emsp;&emsp;非法项（例如 `"span>=2020"`、`"__cpp_lib_span>="` 或空字符串）会在端口配置校验阶段被拒绝。探针使用与真实构建相同的工具链环境与参数（包括 sysroot、compiler target、工具链 envs 和 MSVC include 路径），因此探针失败意味着真实构建也会失败。与 `toolchain_version` 不同，它按编译器能力而不是工具链名字/版本门控，因此同一份 build_config 可以同时适用于 gcc、clang、msvc（以及未来的 macOS 工具链）。
-
-&emsp;&emsp;注意：特性测试宏会在可用时先 include `<version>` 再检查，因此最低版本检查在 C++20 及以上的标准库上最可靠；对于较老的 libstdc++，可同时列出一个头文件项。探针使用 `cxx_standard`；如果构建通过 `options` 或 `envs` 修改了标准，请同步设置 `cxx_standard`，确保探针测试的是同一个标准。
 
 ### build_type
 
