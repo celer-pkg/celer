@@ -1,7 +1,9 @@
 package expr
 
 import (
+	"cmp"
 	"fmt"
+	"strconv"
 	"strings"
 )
 
@@ -69,6 +71,28 @@ func GetMinorVersion(version string) string {
 		return version // Fallback
 	}
 	return parts[0] + "." + parts[1]
+}
+
+// CompareVersion compares two dotted version strings numerically, segment by
+// segment (so "9.10" > "9.5" and "10.0" > "9.5", unlike string comparison).
+// Missing and non-numeric segments count as 0, so "9.5" == "9.5.0". Returns a
+// negative number when first is older than second, 0 when equal, and a
+// positive number when newer.
+func CompareVersion(first, second string) int {
+	a, b := strings.Split(first, "."), strings.Split(second, ".")
+	for i := 0; i < len(a) || i < len(b); i++ {
+		x, y := 0, 0
+		if i < len(a) {
+			x, _ = strconv.Atoi(a[i])
+		}
+		if i < len(b) {
+			y, _ = strconv.Atoi(b[i])
+		}
+		if x != y {
+			return cmp.Compare(x, y)
+		}
+	}
+	return 0
 }
 
 // FormatProcessor unify processor name.

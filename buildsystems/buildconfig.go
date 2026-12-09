@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/celer-pkg/celer/configs/toolchains"
@@ -162,9 +163,6 @@ type BuildConfig struct {
 	CXXStandard_Windows string `toml:"cxx_standard_windows,omitempty"`
 	CXXStandard_Linux   string `toml:"cxx_standard_linux,omitempty"`
 	CXXStandard_Darwin  string `toml:"cxx_standard_darwin,omitempty"`
-
-	// Compiler features that must be supported by the toolchain.
-	CompilerFeatures []string `toml:"compiler_features,omitempty"`
 
 	// Build Type
 	BuildType         string `toml:"build_type,omitempty"`
@@ -362,10 +360,13 @@ func (b *BuildConfig) Validate() error {
 		return fmt.Errorf("cxx_standard should be one of %s", strings.Join(CXXStandards, ", "))
 	}
 
-	// Validate compiler_features before any build starts.
-	for _, feature := range b.CompilerFeatures {
-		if _, err := parseCompilerFeature(feature); err != nil {
-			return err
+	// Validate toolchain_version for comparing on major.minor.
+	if version := strings.TrimSpace(b.ToolchainVersion); version != "" {
+		for part := range strings.SplitSeq(version, ".") {
+			if _, err := strconv.Atoi(part); err != nil {
+				return fmt.Errorf("toolchain_version %q for %s should be dotted numbers like 9.5.0",
+					version, b.PortConfig.PortFile)
+			}
 		}
 	}
 

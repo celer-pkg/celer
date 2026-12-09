@@ -24,8 +24,6 @@ type Toolchain interface {
 	GetCrosstoolPrefix() string
 	GetCStandard() string
 	GetCXXStandard() string
-	GetCXXCompilerTarget() string
-	GetBuiltinCXXFlags() []string
 	GetCMakePolicyVersionMinimum() string
 	GetCC() string
 	GetCXX() string
