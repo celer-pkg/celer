@@ -299,15 +299,16 @@ func (b BuildConfig) setupPythonEnvs() {
 	// Ensure PYTHONUSERBASE for pip.
 	b.envBackup.setenv("PYTHONUSERBASE", dirs.PythonUserBase)
 
-	// Set PYTHONPATH so build-time Python scripts can
-	// find packages in the staging dir and the venv.
+	// Set PYTHONPATH so build-time Python scripts can find packages in the
+	// venv, the staging dir and the package dir.
 	if buildtools.PythonTool != nil {
 		sitePackage := buildtools.PythonTool.SitePackagesDir()
-		targetDir := filepath.Join(b.PortConfig.StagingDir, b.PortConfig.LibraryDir)
-		venvDir := buildtools.PythonTool.VenvDir()
 		paths := []string{
-			filepath.Join(venvDir, sitePackage),
-			filepath.Join(targetDir, sitePackage),
+			filepath.Join(buildtools.PythonTool.VenvDir(), sitePackage),
+			filepath.Join(filepath.Join(b.PortConfig.StagingDir, b.PortConfig.LibraryDir), sitePackage),
+			// ROS2 (colcon) compiles and installs incrementally, so it also
+			// needs to find already-built modules in the package dir.
+			filepath.Join(b.PortConfig.PackageDir, sitePackage),
 		}
 		b.envBackup.setenv("PYTHONPATH", env.JoinPaths("PYTHONPATH", paths...))
 	}
