@@ -12,7 +12,6 @@ import (
 	"github.com/celer-pkg/celer/buildtools"
 	"github.com/celer-pkg/celer/configs/toolchains"
 	"github.com/celer-pkg/celer/context"
-	"github.com/celer-pkg/celer/internal/cmd"
 	"github.com/celer-pkg/celer/internal/env"
 	"github.com/celer-pkg/celer/internal/fileio"
 )
@@ -191,7 +190,7 @@ func (m meson) Configure(options []string) error {
 
 	// Execute configure.
 	title := fmt.Sprintf("[configure %s]", m.PortConfig.nameVersion())
-	executor := cmd.NewExecutor(title, command)
+	executor := m.newExecutor(title, command)
 	executor.SetLogPath(m.GetLogPath("configure"))
 	executor.SetWorkDir(m.PortConfig.SrcDir)
 	if err := executor.Execute(); err != nil {
@@ -207,7 +206,7 @@ func (m meson) Build(options []string) error {
 
 	// Execute build.
 	title := fmt.Sprintf("[build %s]", m.PortConfig.nameVersion())
-	executor := cmd.NewExecutor(title, command)
+	executor := m.newExecutor(title, command)
 	executor.SetLogPath(m.GetLogPath("build"))
 	executor.SetWorkDir(m.PortConfig.BuildDir)
 	if err := executor.Execute(); err != nil {
@@ -223,7 +222,7 @@ func (m meson) Install(options []string) error {
 
 	// Execute install.
 	title := fmt.Sprintf("[install %s]", m.PortConfig.nameVersion())
-	executor := cmd.NewExecutor(title, command)
+	executor := m.newExecutor(title, command)
 	executor.SetLogPath(m.GetLogPath("install"))
 	if err := executor.Execute(); err != nil {
 		return err

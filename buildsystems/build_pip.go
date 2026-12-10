@@ -10,7 +10,6 @@ import (
 	"strings"
 
 	"github.com/celer-pkg/celer/buildtools"
-	"github.com/celer-pkg/celer/internal/cmd"
 	"github.com/celer-pkg/celer/internal/expr"
 	"github.com/celer-pkg/celer/internal/fileio"
 )
@@ -184,7 +183,7 @@ func (p pip) runPip(logSuffix, pythonPath string, args []string) error {
 		commandArgs = append(commandArgs, args...)
 	}
 
-	executor := cmd.NewExecutor(fmt.Sprintf("[pip %s %s]", p.PortConfig.nameVersion(), logSuffix), command, commandArgs...)
+	executor := p.newExecutor(fmt.Sprintf("[pip %s %s]", p.PortConfig.nameVersion(), logSuffix), command, commandArgs...)
 	executor.SetWorkDir(p.PortConfig.BuildDir)
 	executor.SetLogPath(p.GetLogPath(logSuffix))
 	if emulated {

@@ -14,6 +14,9 @@ import (
 	"github.com/celer-pkg/celer/internal/logger"
 )
 
+// Executor is the command executor returned by NewExecutor.
+type Executor = executor
+
 // executor manages command execution with logging, environment configuration, and output routing.
 type executor struct {
 	msys2Env         bool              // Whether to execute in MSYS2 environment (Windows only)

@@ -11,7 +11,6 @@ import (
 	"strings"
 
 	"github.com/celer-pkg/celer/configs/toolchains"
-	"github.com/celer-pkg/celer/internal/cmd"
 	"github.com/celer-pkg/celer/internal/expr"
 	"github.com/celer-pkg/celer/internal/fileio"
 )
@@ -103,7 +102,7 @@ func (b b2) Configure(options []string) error {
 	title := fmt.Sprintf("[configure %s]", b.PortConfig.nameVersion())
 	configure := expr.If(runtime.GOOS == "windows", "bootstrap.bat", "./bootstrap.sh")
 
-	executor := cmd.NewExecutor(title, configure)
+	executor := b.newExecutor(title, configure)
 	executor.SetWorkDir(b.PortConfig.SrcDir)
 	executor.SetLogPath(b.GetLogPath("configure"))
 	if err := executor.Execute(); err != nil {
@@ -335,7 +334,7 @@ func (b b2) Build(options []string) error {
 
 	// Execute build.
 	title := fmt.Sprintf("[build %s@%s]", b.PortConfig.LibName, b.PortConfig.LibVersion)
-	executor := cmd.NewExecutor(title, command)
+	executor := b.newExecutor(title, command)
 	executor.SetWorkDir(b.PortConfig.SrcDir)
 	executor.SetLogPath(b.GetLogPath("build"))
 	if err := executor.Execute(); err != nil {

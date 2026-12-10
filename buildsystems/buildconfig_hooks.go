@@ -6,7 +6,6 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/celer-pkg/celer/internal/cmd"
 	"github.com/celer-pkg/celer/internal/fileio"
 )
 
@@ -31,7 +30,7 @@ func (b BuildConfig) preConfigure() error {
 		if err := checkUnexpandedVariables(script, title); err != nil {
 			return err
 		}
-		executor := cmd.NewExecutor(title, script)
+		executor := b.newExecutor(title, script)
 
 		// prebuild port does not have repo dir.
 		if fileio.PathExists(b.PortConfig.RepoDir) {
@@ -59,7 +58,7 @@ func (b BuildConfig) postConfigure() error {
 		if err := checkUnexpandedVariables(script, title); err != nil {
 			return err
 		}
-		executor := cmd.NewExecutor(title, script)
+		executor := b.newExecutor(title, script)
 
 		// prebuild port does not have repo dir.
 		if fileio.PathExists(b.PortConfig.RepoDir) {
@@ -87,7 +86,7 @@ func (b BuildConfig) preBuild() error {
 		if err := checkUnexpandedVariables(script, title); err != nil {
 			return err
 		}
-		executor := cmd.NewExecutor(title, script)
+		executor := b.newExecutor(title, script)
 
 		// prebuild port does not have repo dir.
 		if fileio.PathExists(b.PortConfig.RepoDir) {
@@ -114,7 +113,7 @@ func (b BuildConfig) postBuild() error {
 		if err := checkUnexpandedVariables(script, title); err != nil {
 			return err
 		}
-		executor := cmd.NewExecutor(title, script)
+		executor := b.newExecutor(title, script)
 
 		// prebuild port does not have repo dir.
 		if fileio.PathExists(b.PortConfig.RepoDir) {
@@ -141,7 +140,7 @@ func (b BuildConfig) preInstall() error {
 		if err := checkUnexpandedVariables(script, title); err != nil {
 			return err
 		}
-		executor := cmd.NewExecutor(title, script)
+		executor := b.newExecutor(title, script)
 
 		// prebuild port does not have repo dir.
 		if fileio.PathExists(b.PortConfig.RepoDir) {
@@ -168,7 +167,7 @@ func (b BuildConfig) postInstall() error {
 		if err := checkUnexpandedVariables(script, title); err != nil {
 			return err
 		}
-		executor := cmd.NewExecutor(title, script)
+		executor := b.newExecutor(title, script)
 
 		// prebuild port does not have repo dir.
 		if fileio.PathExists(b.PortConfig.RepoDir) {

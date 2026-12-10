@@ -7,7 +7,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/celer-pkg/celer/internal/cmd"
 	"github.com/celer-pkg/celer/internal/expr"
 	"github.com/celer-pkg/celer/internal/fileio"
 )
@@ -38,7 +37,7 @@ func (q qmake) preConfigure() error {
 
 		title := fmt.Sprintf("[post confiure %s]", q.PortConfig.nameVersion())
 		script = q.expandVariables(script)
-		executor := cmd.NewExecutor(title, script)
+		executor := q.newExecutor(title, script)
 		if err := executor.Execute(); err != nil {
 			return err
 		}
@@ -112,7 +111,7 @@ func (q qmake) Configure(options []string) error {
 	joinedOptions := strings.Join(options, " ")
 	command := fmt.Sprintf("%s/configure %s", q.PortConfig.SrcDir, joinedOptions)
 	title := fmt.Sprintf("[configure %s]", q.PortConfig.nameVersion())
-	executor := cmd.NewExecutor(title, command)
+	executor := q.newExecutor(title, command)
 	executor.SetLogPath(q.GetLogPath("configure"))
 	executor.SetWorkDir(expr.If(q.BuildInSource, q.PortConfig.SrcDir, q.PortConfig.BuildDir))
 	if err := executor.Execute(); err != nil {
@@ -132,7 +131,7 @@ func (q qmake) Build(options []string) error {
 
 	// Execute build.
 	title := fmt.Sprintf("[build %s]", q.PortConfig.nameVersion())
-	executor := cmd.NewExecutor(title, command)
+	executor := q.newExecutor(title, command)
 	executor.SetLogPath(q.GetLogPath("build"))
 	executor.SetWorkDir(q.PortConfig.BuildDir)
 	if err := executor.Execute(); err != nil {
@@ -145,7 +144,7 @@ func (q qmake) Build(options []string) error {
 func (q qmake) Install(options []string) error {
 	// Execute install.
 	title := fmt.Sprintf("[install %s]", q.PortConfig.nameVersion())
-	executor := cmd.NewExecutor(title, "make install")
+	executor := q.newExecutor(title, "make install")
 	executor.SetLogPath(q.GetLogPath("install"))
 	executor.SetWorkDir(q.PortConfig.BuildDir)
 	if err := executor.Execute(); err != nil {

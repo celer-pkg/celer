@@ -6,7 +6,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/celer-pkg/celer/internal/cmd"
 	"github.com/celer-pkg/celer/internal/fileio"
 )
 
@@ -63,7 +62,7 @@ func (g gyp) Build(options []string) error {
 
 	// Execute build.
 	title := fmt.Sprintf("[build %s@%s]", g.PortConfig.LibName, g.PortConfig.LibVersion)
-	executor := cmd.NewExecutor(title, "./build.sh "+joinedOptions)
+	executor := g.newExecutor(title, "./build.sh "+joinedOptions)
 	executor.SetLogPath(g.GetLogPath("build"))
 	executor.SetWorkDir(g.PortConfig.SrcDir)
 	if err := executor.Execute(); err != nil {

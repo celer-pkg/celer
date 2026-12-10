@@ -189,8 +189,9 @@ type BuildConfig struct {
 	BuildInSource_Linux   *bool `toml:"build_in_source_linux,omitempty"`
 	BuildInSource_Darwin  *bool `toml:"build_in_source_darwin,omitempty"`
 
-	// ApplyEnvs: pass port envs to CMake builds (normally skipped for CMake).
-	// Useful for Rust/Cargo cross-compilation that needs CC/CXX env vars.
+	// ApplyEnvs applies the toolchain CC/CXX/AR/... envs to CMake builds and
+	// exports the Python env. Useful for Rust/Cargo cross-compilation that
+	// needs CC/CXX env vars.
 	ApplyEnvs bool `toml:"apply_envs,omitempty"`
 
 	// Autogen Options
@@ -871,7 +872,7 @@ func (b *BuildConfig) generateCMakeConfig() error {
 	if !b.DevDep && !b.HostDev {
 		args = append(args, fmt.Sprintf("-DCMAKE_TOOLCHAIN_FILE=%s/toolchain_file.cmake", dirs.WorkspaceDir))
 	}
-	exec := cmd.NewExecutor(title, "cmake", args...)
+	exec := b.newExecutor(title, "cmake", args...)
 	exec.SetWorkDir(b.PortConfig.PackageDir)
 	exec.SetLogPath(b.GetLogPath("cmake-config-configure"))
 	if err := exec.Execute(); err != nil {
@@ -879,7 +880,7 @@ func (b *BuildConfig) generateCMakeConfig() error {
 	}
 
 	// cmake build.
-	exec = cmd.NewExecutor(title, "cmake", "--build", buildDir)
+	exec = b.newExecutor(title, "cmake", "--build", buildDir)
 	exec.SetWorkDir(b.PortConfig.PackageDir)
 	exec.SetLogPath(b.GetLogPath("cmake-config-build"))
 	if err := exec.Execute(); err != nil {
@@ -887,7 +888,7 @@ func (b *BuildConfig) generateCMakeConfig() error {
 	}
 
 	// cmake install.
-	exec = cmd.NewExecutor(title, "cmake", "--install", buildDir)
+	exec = b.newExecutor(title, "cmake", "--install", buildDir)
 	exec.SetWorkDir(b.PortConfig.PackageDir)
 	exec.SetLogPath(b.GetLogPath("cmake-config-install"))
 	if err := exec.Execute(); err != nil {
@@ -962,6 +963,25 @@ func (b *BuildConfig) PythonEnvRequired() bool {
 		return required.pythonEnvRequired()
 	}
 	return false
+}
+
+// newExecutor create new executor, passing in the port environment variables.
+func (b *BuildConfig) newExecutor(title, command string, args ...string) *cmd.Executor {
+	executor := cmd.NewExecutor(title, command, args...)
+
+	for _, env := range b.Envs {
+		key, value, ok := strings.Cut(env, "=")
+		if !ok {
+			continue
+		}
+		key = strings.TrimSpace(key)
+		if key == "" {
+			continue
+		}
+		executor.SetEnv(key, b.expandVariables(strings.TrimSpace(value)))
+	}
+
+	return executor
 }
 
 func (b *BuildConfig) defaultBuildTools() []string {

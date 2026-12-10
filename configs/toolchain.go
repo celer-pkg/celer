@@ -341,7 +341,12 @@ func (t Toolchain) buildEnvVars(rootfs context.RootFS, buildsystem string, portE
 	}
 	envs = append(envs, "HOST="+t.GetHost())
 
-	// For CMake, compiler tools are defined in toolchain_file.cmake, skip environment variable setup.
+	// CMake gets its compilers from toolchain_file.cmake, so skip the
+	// CC/CXX/AR/... environment setup for the "cmake" build system. Port envs
+	// are not affected: BuildConfig.executor passes them to every command. A
+	// port can opt in with apply_envs = true: build_cmake.Configure then passes
+	// "cmake_apply_envs" instead, which falls through here and exports the
+	// toolchain compiler envs to the CMake processes.
 	if buildsystem == "cmake" {
 		return envs
 	}

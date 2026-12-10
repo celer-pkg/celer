@@ -265,7 +265,7 @@
 
 ### apply_envs
 
-&emsp;&emsp;可选配置，默认 **false**。CMake 构建默认跳过 port 的 envs（编译器工具由 toolchain_file.cmake 定义）。设置 **apply_envs = true** 可将 port 的 envs 应用到构建环境。适用于 Rust/Cargo 交叉编译等需要 `CC`/`CXX` 环境变量的场景。
+&emsp;&emsp;可选配置，默认 **false**。port 的 `envs` 始终会传给所有构建系统；此开关只影响 CMake：为 `true` 时额外把 toolchain 的 `CC`/`CXX`/`AR`/... 注入 CMake 进程，并导出 Python 环境（`PYTHONUSERBASE`/`PYTHONPATH`）。适用于 Rust/Cargo 等从环境变量读取编译器的构建。
 
 ### shorten_build_folder
 

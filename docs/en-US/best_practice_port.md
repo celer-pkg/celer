@@ -256,7 +256,7 @@ Currently supported build systems and mappings:
 
 ### apply_envs
 
-&emsp;&emsp;Optional, default **false**. CMake builds normally skip port `envs` (compiler tools are defined in toolchain_file.cmake). Set **apply_envs = true** to apply port `envs` to the build environment. Useful for Rust/Cargo cross-compilation that needs `CC`/`CXX` env vars.
+&emsp;&emsp;Optional, default **false**. When `true`, the toolchain's `CC`/`CXX`/`AR`/... are exported to the CMake process, together with the Python env (`PYTHONUSERBASE`/`PYTHONPATH`). Useful for builds such as Rust/Cargo that read the compiler from the environment.
 
 ### shorten_build_folder
 

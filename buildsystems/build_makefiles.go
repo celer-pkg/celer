@@ -9,7 +9,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/celer-pkg/celer/internal/cmd"
 	"github.com/celer-pkg/celer/internal/expr"
 	"github.com/celer-pkg/celer/internal/fileio"
 )
@@ -112,7 +111,7 @@ func (m *makefiles) preConfigure() error {
 
 		title := fmt.Sprintf("[pre configure %s]", m.PortConfig.nameVersion())
 		command = m.expandVariables(command)
-		executor := cmd.NewExecutor(title, command)
+		executor := m.newExecutor(title, command)
 		executor.SetWorkDir(m.PortConfig.SrcDir)
 		executor.MSYS2Env(runtime.GOOS == "windows")
 		if err := executor.Execute(); err != nil {
@@ -286,7 +285,7 @@ func (m makefiles) Configure(options []string) error {
 	}
 
 	title := fmt.Sprintf("[configure %s]", m.PortConfig.nameVersion())
-	executor := cmd.NewExecutor(title, command)
+	executor := m.newExecutor(title, command)
 	executor.SetLogPath(m.GetLogPath("configure"))
 	executor.SetWorkDir(expr.If(m.BuildInSource, m.PortConfig.SrcDir, m.PortConfig.BuildDir))
 
@@ -337,7 +336,7 @@ func (m makefiles) Build(options []string) error {
 
 	// Execute build.
 	title := fmt.Sprintf("[build %s]", m.PortConfig.nameVersion())
-	executor := cmd.NewExecutor(title, command)
+	executor := m.newExecutor(title, command)
 	executor.SetLogPath(m.GetLogPath("build"))
 
 	// Use msys2 and msvc envs for Windows builds (only for autoconf projects).
@@ -392,7 +391,7 @@ func (m makefiles) Install(options []string) error {
 
 	// Execute install.
 	title := fmt.Sprintf("[install %s]", m.PortConfig.nameVersion())
-	executor := cmd.NewExecutor(title, command)
+	executor := m.newExecutor(title, command)
 	executor.SetLogPath(m.GetLogPath("install"))
 
 	// Use msys2 and msvc envs for Windows builds (only for autoconf projects).

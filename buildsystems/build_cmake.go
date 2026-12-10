@@ -304,7 +304,7 @@ func (c cmake) Configure(options []string) error {
 
 	// Execute configure.
 	title := fmt.Sprintf("[configure %s]", c.PortConfig.nameVersion())
-	executor := cmd.NewExecutor(title, "cmake", args...)
+	executor := c.newExecutor(title, "cmake", args...)
 	executor.SetWorkDir(c.PortConfig.BuildDir)
 	executor.SetLogPath(c.GetLogPath("configure"))
 	if err := executor.Execute(); err != nil {
@@ -333,7 +333,7 @@ func (c cmake) Build(options []string) error {
 
 	// Execute build.
 	title := fmt.Sprintf("[build %s@%s]", c.PortConfig.LibName, c.PortConfig.LibVersion)
-	executor := cmd.NewExecutor(title, "cmake", args...)
+	executor := c.newExecutor(title, "cmake", args...)
 	executor.SetWorkDir(c.PortConfig.BuildDir)
 	executor.SetLogPath(c.GetLogPath("build"))
 	if err := executor.Execute(); err != nil {
@@ -361,7 +361,7 @@ func (c cmake) Install(options []string) error {
 
 	// Execute install.
 	title := fmt.Sprintf("[install %s@%s]", c.PortConfig.LibName, c.PortConfig.LibVersion)
-	executor := cmd.NewExecutor(title, "cmake", args...)
+	executor := c.newExecutor(title, "cmake", args...)
 	executor.SetWorkDir(c.PortConfig.BuildDir)
 	executor.SetLogPath(c.GetLogPath("install"))
 
@@ -378,7 +378,6 @@ func (c cmake) Install(options []string) error {
 			executor.SetEnv("FC", fc+" --sysroot="+sysroot)
 		}
 	}
-
 	if err := executor.Execute(); err != nil {
 		return err
 	}

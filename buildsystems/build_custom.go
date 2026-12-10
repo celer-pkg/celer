@@ -6,7 +6,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/celer-pkg/celer/internal/cmd"
 	"github.com/celer-pkg/celer/internal/expr"
 )
 
@@ -75,7 +74,7 @@ func (c custom) Configure(options []string) error {
 		scripts := strings.Join(c.CustomConfigure, " && ")
 		scripts = c.expandVariables(scripts)
 		title := fmt.Sprintf("[configure %s]", c.PortConfig.nameVersion())
-		executor := cmd.NewExecutor(title, scripts)
+		executor := c.newExecutor(title, scripts)
 		executor.SetLogPath(c.GetLogPath("configure"))
 		executor.SetWorkDir(expr.If(c.BuildInSource, c.PortConfig.SrcDir, c.PortConfig.BuildDir))
 		if err := executor.Execute(); err != nil {
@@ -107,7 +106,7 @@ func (c custom) Build(options []string) error {
 		scripts := strings.Join(c.CustomBuild, " && ")
 		scripts = c.expandVariables(scripts)
 		title := fmt.Sprintf("[build %s]", c.PortConfig.nameVersion())
-		executor := cmd.NewExecutor(title, scripts)
+		executor := c.newExecutor(title, scripts)
 		executor.SetLogPath(c.GetLogPath("build"))
 		executor.SetWorkDir(expr.If(c.BuildInSource, c.PortConfig.SrcDir, c.PortConfig.BuildDir))
 		if err := executor.Execute(); err != nil {
@@ -139,7 +138,7 @@ func (c custom) Install(options []string) error {
 		scripts := strings.Join(c.CustomInstall, " && ")
 		scripts = c.expandVariables(scripts)
 		title := fmt.Sprintf("[install %s]", c.PortConfig.nameVersion())
-		executor := cmd.NewExecutor(title, scripts)
+		executor := c.newExecutor(title, scripts)
 		executor.SetLogPath(c.GetLogPath("install"))
 		executor.SetWorkDir(expr.If(c.BuildInSource, c.PortConfig.SrcDir, c.PortConfig.BuildDir))
 		if err := executor.Execute(); err != nil {
