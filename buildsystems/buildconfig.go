@@ -713,16 +713,17 @@ func (b *BuildConfig) installOptions() ([]string, error) {
 }
 
 func (b *BuildConfig) Install(url, ref, archive string) error {
-	// Setup envs.
-	b.setupEnvs()
-	defer b.rollbackEnvs()
-
 	// Load port-local vars (KEY=VALUE)
 	// so options/envs can reference them via ${VAR}.
 	// Fails if a port var shadows an existing global/project variable.
+	// Load them before setupEnvs so envs are expanded with these vars.
 	if err := b.loadVars(); err != nil {
 		return fmt.Errorf("load vars %s -> %w", b.PortConfig.nameVersion(), err)
 	}
+
+	// Setup envs.
+	b.setupEnvs()
+	defer b.rollbackEnvs()
 
 	// Expand variables in options, like ${HOST}, ${SYSROOT} etc.
 	b.expandOptions()
@@ -978,7 +979,14 @@ func (b *BuildConfig) newExecutor(title, command string, args ...string) *cmd.Ex
 		if key == "" {
 			continue
 		}
-		executor.SetEnv(key, b.expandVariables(strings.TrimSpace(value)))
+
+		// setupEnvs already applied this env, only override when the
+		// inherited merged value doesn't contain it.
+		value = b.expandVariables(strings.TrimSpace(value))
+		if strings.Contains(os.Getenv(key), value) {
+			continue
+		}
+		executor.SetEnv(key, value)
 	}
 
 	return executor
