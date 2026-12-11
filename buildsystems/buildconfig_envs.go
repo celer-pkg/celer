@@ -423,7 +423,7 @@ func (b *BuildConfig) setEnvFlags() {
 		// Add sysroot include dirs.
 		for _, item := range rootfs.GetIncludeDirs() {
 			includeDir := filepath.Join(sysrootDir, item)
-			b.appendIncludeDir(includeDir)
+			b.appendSystemIncludeDir(includeDir)
 		}
 
 		// Add sysroot lib dirs.
@@ -538,6 +538,42 @@ func (b *BuildConfig) appendIncludeDir(includeDir string) {
 
 	default:
 		panic("unsupported toolchain: " + toolchain.GetName())
+	}
+}
+
+func (b *BuildConfig) appendSystemIncludeDir(includeDir string) {
+	// Toolchain may throw error if include dir not exists.
+	if !fileio.PathExists(includeDir) {
+		return
+	}
+
+	toolchain := b.Ctx.Platform().GetToolchain()
+	switch toolchain.GetName() {
+	case "gcc", "clang", "qcc":
+		cflags := strings.Fields(os.Getenv("CFLAGS"))
+		cxxflags := strings.Fields(os.Getenv("CXXFLAGS"))
+
+		includeFlag := "-idirafter" + includeDir
+		var newAppended = false
+		if !slices.Contains(cflags, includeFlag) {
+			cflags = append(cflags, includeFlag)
+			newAppended = true
+		}
+		if !slices.Contains(cxxflags, includeFlag) {
+			cxxflags = append(cxxflags, includeFlag)
+			newAppended = true
+		}
+
+		// Update environment variable with modified flags.
+		if newAppended {
+			b.envBackup.setenv("CFLAGS", strings.Join(cflags, " "))
+			b.envBackup.setenv("CPPFLAGS", strings.Join(cflags, " "))
+			b.envBackup.setenv("CXXFLAGS", strings.Join(cxxflags, " "))
+		}
+
+	default:
+		// MSVC/clang-cl have no -idirafter equivalent.
+		b.appendIncludeDir(includeDir)
 	}
 }
 

@@ -236,7 +236,6 @@ func (c *Celer) writePkgConfig(toolchain *strings.Builder) {
 
 	fmt.Fprintf(toolchain, "\n# ============== PkgConfig search paths ============== #\n")
 	fmt.Fprintf(toolchain, "set(PKG_CONFIG_USE_CMAKE_PREFIX_PATH FALSE)\n")
-	fmt.Fprintf(toolchain, "set(PKG_CONFIG_EXECUTABLE \"${INSTALLED_DEV_DIR}/bin/pkgconf\")\n")
 
 	// PKG_CONFIG_LIBDIR
 	writePathList("", "PKG_CONFIG_LIBDIR", configLibDirs)
