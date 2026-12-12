@@ -39,7 +39,7 @@ Let's look at an example port.toml file: **ports/glog/0.6.0/port.toml**:
   lib_dirs            = [...]                 # optional field, additional library search directories
   patches             = [...]                 # optional field
   build_in_source     = false                 # optional field, default is **false**
-  shorten_build_folder = false                # optional field, default is **false**, Windows target builds only
+  short_build_folder  = false                 # optional field, default is **false**, Windows target builds only
   autogen_options     = [...]                 # optional field
   pre_configure       = [...]                 # optional field
   post_configure      = [...]                 # optional field
@@ -258,9 +258,9 @@ Currently supported build systems and mappings:
 
 &emsp;&emsp;Optional, default **false**. When `true`, the toolchain's `CC`/`CXX`/`AR`/... are exported to the CMake process, together with the Python env (`PYTHONUSERBASE`/`PYTHONPATH`). Useful for builds such as Rust/Cargo that read the compiler from the environment.
 
-### shorten_build_folder
+### short_build_folder
 
-&emsp;&emsp;Optional, default **false**, Windows target builds only. Shortens the build folder under `buildtrees` to a hash name when the path would exceed MSVC MAX_PATH (`packages` paths unchanged). Use `true` for deep builds such as Qt. Platform-specific fields like `shorten_build_folder_windows` are supported.
+&emsp;&emsp;Optional, default **false**, Windows builds only. Shortens the build folder under `buildtrees` to a hash name when the path would exceed MSVC MAX_PATH (`packages` paths unchanged). Use `true` for deep builds such as Qt. Platform-specific fields like `short_build_folder_windows` are supported.
 
 ### autogen_options
 
