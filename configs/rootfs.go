@@ -110,12 +110,12 @@ func (r RootFS) Generate(toolchain *strings.Builder) error {
 	fmt.Fprintf(&buffer, `string(APPEND CMAKE_C_FLAGS_INIT " --sysroot=${CMAKE_SYSROOT}")`+"\n")
 	fmt.Fprintf(&buffer, `string(APPEND CMAKE_CXX_FLAGS_INIT " --sysroot=${CMAKE_SYSROOT}")`+"\n")
 
-	// Include directories section,
+	// Include directories section.
 	if len(r.IncludeDirs) > 0 {
 		for _, incDir := range r.IncludeDirs {
 			incPath := filepath.ToSlash(filepath.Join("${CMAKE_SYSROOT}", incDir))
-			fmt.Fprintf(&buffer, `string(APPEND CMAKE_C_FLAGS_INIT " -isystem %s")`+"\n", incPath)
-			fmt.Fprintf(&buffer, `string(APPEND CMAKE_CXX_FLAGS_INIT " -isystem %s")`+"\n", incPath)
+			fmt.Fprintf(&buffer, `string(APPEND CMAKE_C_FLAGS_INIT " -idirafter %s")`+"\n", incPath)
+			fmt.Fprintf(&buffer, `string(APPEND CMAKE_CXX_FLAGS_INIT " -idirafter %s")`+"\n", incPath)
 		}
 	}
 

@@ -355,7 +355,7 @@ func (m meson) generateCrossFile(toolchain context.Toolchain, rootfs context.Roo
 		for _, item := range rootfs.GetIncludeDirs() {
 			includeDir := filepath.Join(sysrootDir, item)
 			includeDir = filepath.ToSlash(includeDir)
-			m.appendIncludeArgs(&includeArgs, includeDir)
+			m.appendSystemIncludeArgs(&includeArgs, includeDir)
 		}
 
 		for _, item := range rootfs.GetLibDirs() {
@@ -579,6 +579,20 @@ func (m meson) appendIncludeArgs(includeArgs *[]string, includeDir string) {
 
 	default:
 		panic(fmt.Sprintf("unexpected cross tool: %s", toolchain.GetName()))
+	}
+}
+
+func (m meson) appendSystemIncludeArgs(includeArgs *[]string, includeDir string) {
+	toolchain := m.Ctx.Platform().GetToolchain()
+	includeDir = filepath.ToSlash(includeDir)
+
+	switch toolchain.GetName() {
+	case "gcc", "clang":
+		*includeArgs = append(*includeArgs, fmt.Sprintf("'-idirafter%s'", includeDir))
+
+	default:
+		// MSVC/clang-cl have no -idirafter equivalent.
+		m.appendIncludeArgs(includeArgs, includeDir)
 	}
 }
 
