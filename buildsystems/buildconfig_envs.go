@@ -303,12 +303,16 @@ func (b BuildConfig) setupPythonEnvs() {
 	// venv, the staging dir and the package dir.
 	if buildtools.PythonTool != nil {
 		sitePackage := buildtools.PythonTool.SitePackagesDir()
+		devTargetDir := filepath.Join(b.PortConfig.StagingDir, b.PortConfig.HostName+"-dev")
 		paths := []string{
 			filepath.Join(buildtools.PythonTool.VenvDir(), sitePackage),
 			filepath.Join(filepath.Join(b.PortConfig.StagingDir, b.PortConfig.LibraryDir), sitePackage),
 			// ROS2 (colcon) compiles and installs incrementally, so it also
 			// needs to find already-built modules in the package dir.
 			filepath.Join(b.PortConfig.PackageDir, sitePackage),
+			// Host-side dev dependencies are built for the build machine, and
+			// build-time scripts run on that machine too.
+			filepath.Join(devTargetDir, sitePackage),
 		}
 		b.envBackup.setenv("PYTHONPATH", env.JoinPaths("PYTHONPATH", paths...))
 	}
