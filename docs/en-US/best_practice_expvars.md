@@ -67,7 +67,7 @@ These are injected per matched `build_config` before build execution.
 | --- | --- | --- |
 | `${REPO_DIR}` | current port | Port source repo path |
 | `${SRC_DIR}` | current port | Port source extraction path |
-| `${BUILD_DIR}` | current port | Port build directory; on Windows with `shorten_build_folder` enabled, this may be a shortened hash-based path |
+| `${BUILD_DIR}` | current port | Port build directory; on Windows with `short_build_folder` enabled, this may be a shorte hash-based path |
 | `${PACKAGE_DIR}` | current port | Port package output directory |
 | `${DEV_STAGING_DIR}` | current port | `<staging-root>/<host>-dev`; where `dev_dependencies` (host build tools) are gathered |
 | `${STAGING_DIR}` | current port | `<staging-root>/<platform>/<project>/<build_type>`, or `<staging-root>/<host>-dev` for host / `dev_dependencies` builds; where `dependencies` are gathered |

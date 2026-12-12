@@ -290,12 +290,12 @@ type BuildConfig struct {
 	DisableDevCache_Linux   bool `toml:"disable_dev_cache_linux,omitempty"`
 	DisableDevCache_Darwin  bool `toml:"disable_dev_cache_darwin,omitempty"`
 
-	// ShortenBuildFolder uses a hashed buildtrees folder name on Windows to avoid
+	// ShortBuildFolder uses a hashed buildtrees folder name on Windows to avoid
 	// MSVC MAX_PATH issues with very deep object paths.
-	ShortenBuildFolder         bool `toml:"shorten_build_folder,omitempty"`
-	ShortenBuildFolder_Windows bool `toml:"shorten_build_folder_windows,omitempty"`
-	ShortenBuildFolder_Linux   bool `toml:"shorten_build_folder_linux,omitempty"`
-	ShortenBuildFolder_Darwin  bool `toml:"shorten_build_folder_darwin,omitempty"`
+	ShortBuildFolder         bool `toml:"short_build_folder,omitempty"`
+	ShortBuildFolder_Windows bool `toml:"short_build_folder_windows,omitempty"`
+	ShortBuildFolder_Linux   bool `toml:"short_build_folder_linux,omitempty"`
+	ShortBuildFolder_Darwin  bool `toml:"short_build_folder_darwin,omitempty"`
 
 	// Configure Options
 	Options         []string `toml:"options,omitempty"`

@@ -23,8 +23,12 @@ func (p *Port) initBuildConfig(nameVersion string) error {
 		filepath.Join(nameVersion, hostName+"-dev"),
 		filepath.Join(nameVersion, fmt.Sprintf("%s-%s-%s", platformName, projectName, buildType)),
 	)
-	if runtime.GOOS == "windows" && !p.DevDep && !p.HostDep && p.MatchedConfig.ShortenBuildFolder {
-		buildFolder = p.shortenBuildFolder(buildFolder, nameVersion, platformName, projectName, buildType)
+	if runtime.GOOS == "windows" && p.MatchedConfig.ShortBuildFolder {
+		if p.DevDep || p.HostDep {
+			buildFolder = p.shortDevBuildFolder(buildFolder, nameVersion, hostName)
+		} else {
+			buildFolder = p.shortBuildFolder(buildFolder, nameVersion, platformName, projectName, buildType)
+		}
 	}
 
 	// host example: x86_64-linux-dev
@@ -117,7 +121,18 @@ func (p *Port) windowsBuildDirFits(buildFolder string, objReserve int) bool {
 	return len(buildDir)+1+objReserve <= windowsMaxObjPath
 }
 
-func (p *Port) shortenBuildFolder(longFolder, nameVersion, platformName, projectName, buildType string) string {
+func (p *Port) shortDevBuildFolder(longFolder, nameVersion, hostName string) string {
+	if p.windowsBuildDirFits(longFolder, windowsShortBuildObjReserve) {
+		return longFolder
+	}
+
+	hash := fnv.New32a()
+	fmt.Fprintf(hash, "%s\x00%s", nameVersion, hostName)
+	tag := fmt.Sprintf("%05x", hash.Sum32()&0xfffff)
+	return filepath.Join(nameVersion, tag+"-d")
+}
+
+func (p *Port) shortBuildFolder(longFolder, nameVersion, platformName, projectName, buildType string) string {
 	if p.windowsBuildDirFits(longFolder, windowsShortBuildObjReserve) {
 		return longFolder
 	}

@@ -80,7 +80,7 @@ func (b *BuildConfig) mergeConfig() {
 		}
 	}
 
-	for _, name := range []string{"ShortenBuildFolder", "DisableDevCache"} {
+	for _, name := range []string{"ShortBuildFolder", "DisableDevCache"} {
 		platformField := bVal.FieldByName(name + platformSuffix)
 		if !platformField.IsValid() || platformField.Kind() != reflect.Bool {
 			continue
