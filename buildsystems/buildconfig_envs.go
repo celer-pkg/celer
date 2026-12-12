@@ -123,15 +123,16 @@ func (b *BuildConfig) setupEnvs() {
 	}
 
 	if b.buildSystem.Name() != "cmake" {
-		// This allows the bin to locate the libraries in the relative lib dir.
-		// $ORIGIN rpath is an ELF concept, only works on Linux build hosts.
+		// Let binaries built by celer locate their sibling libraries through the
+		// $ORIGIN rpath in both the staging (<...>/{bin,lib}) and installed
+		// (<prefix>/{bin,lib}) layouts.
 		toolchain := b.Ctx.Platform().GetToolchain()
-		if strings.ToLower(toolchain.GetSystemName()) == "linux" &&
-			runtime.GOOS == "linux" &&
-			b.buildSystem.Name() == "makefiles" {
+		if strings.ToLower(toolchain.GetSystemName()) == "linux" && runtime.GOOS == "linux" {
 			b.envBackup.setenv("LDFLAGS", env.JoinSpace(
 				"-Wl,-rpath=\\$$ORIGIN/../lib",
 				"-Wl,-rpath=\\$$ORIGIN/../lib64",
+				// This allows libraries in <prefix>/lib can be resolves by lib/pythonX/site-packages.
+				"-Wl,-rpath=\\$$ORIGIN/../..",
 				os.Getenv("LDFLAGS"),
 			))
 		}
@@ -179,7 +180,6 @@ func (b *BuildConfig) setupEnvs() {
 		b.setLanguageStandard() // C/C++ standard.
 		b.setEnvFlags()         // Set CFLGAGS/CXXFLAGS/LDFLAGS.
 		b.setupPkgConfig()      // Setup pkg-config.
-		b.setupRuntimePath()    // Some python extensions tool can not build with $ORIGIN/../lib
 		b.setupPythonEnvs()     // Expost PYTHONUSERBASE and PYTHONPATH for Python.
 	} else if b.ApplyEnvs || b.hasPythonBuildTool() {
 		// Set(ENV{PYTHONPATH}) in toolchain_file.cmake only reaches the configure process,
@@ -271,28 +271,6 @@ func (b BuildConfig) setupPkgConfig() {
 		b.envBackup.setenv("PKG_CONFIG_LIBDIR", strings.Join(configLibDirs, pathDivider))
 	}
 	b.envBackup.setenv("PKG_CONFIG_PATH", strings.Join(configPaths, pathDivider))
-}
-
-// setupLDLibraryPath Keep host-side dev tool runtimes resolvable before any helper process starts.
-// This is especially important for Python extensions and other host tools that
-// link against libraries from <staging>/<host>-dev/lib.
-func (b BuildConfig) setupRuntimePath() {
-	devTargetDir := filepath.Join(b.PortConfig.StagingDir, b.PortConfig.HostName+"-dev")
-	for _, devLibDir := range []string{
-		filepath.Join(devTargetDir, "lib"),
-		filepath.Join(devTargetDir, "lib64"),
-	} {
-		if !fileio.PathExists(devLibDir) {
-			continue
-		}
-
-		switch runtime.GOOS {
-		case "linux":
-			b.envBackup.setenv("LD_LIBRARY_PATH", env.JoinPaths("LD_LIBRARY_PATH", devLibDir))
-		case "darwin":
-			b.envBackup.setenv("DYLD_LIBRARY_PATH", env.JoinPaths("DYLD_LIBRARY_PATH", devLibDir))
-		}
-	}
 }
 
 func (b BuildConfig) setupPythonEnvs() {
