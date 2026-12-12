@@ -342,6 +342,8 @@ func (m meson) generateCrossFile(toolchain context.Toolchain, rootfs context.Roo
 		if toolchainName == "gcc" || toolchainName == "clang" || toolchainName == "qcc" {
 			linkArgs = append(linkArgs, "'-Wl,-rpath=$ORIGIN/../lib'")
 			linkArgs = append(linkArgs, "'-Wl,-rpath=$ORIGIN/../lib64'")
+			// This allows libraries in <prefix>/lib can be resolves by lib/pythonX/site-packages.
+			linkArgs = append(linkArgs, "'-Wl,-rpath=$ORIGIN/../..'")
 		}
 	case "darwin":
 		// TODO: it may supported in the future for darwin.
@@ -534,12 +536,15 @@ func (m meson) generateNativeFile() (string, error) {
 	// Add rpath to allow the bin to locate the libraries in the relative lib dir.
 	// This ensures compiled binaries can run directly without configuring LD_LIBRARY_PATH.
 	// For native build, we typically use gcc or clang on Linux.
+	// $ORIGIN/../.. resolves to <prefix>/lib for extension modules under
+	// lib/pythonX/site-packages, so they can find the libraries installed there.
 	switch runtime.GOOS {
 	case "linux":
 		linkArgs = append(linkArgs, "'-Wl,-rpath=$ORIGIN/../lib'")
 		linkArgs = append(linkArgs, "'-Wl,-rpath=$ORIGIN/../lib64'")
+		linkArgs = append(linkArgs, "'-Wl,-rpath=$ORIGIN/../..'")
 	case "darwin":
-		// TODO: it may supported in the future for darwin.
+		// TODO: it may support in the future for darwin.
 	}
 
 	// Write [built-in options] section if we have any options.
