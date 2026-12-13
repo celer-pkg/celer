@@ -500,10 +500,7 @@ func (p Port) IsHostSupported() bool {
 }
 
 func (p Port) validate() error {
-	if p.Package.Url == "" {
-		return fmt.Errorf("url of %s is empty", p.Name)
-	}
-
+	// An empty url means a virtual port, so it is allowed here.
 	if p.Name == "" {
 		return fmt.Errorf("name of %s is empty", p.Name)
 	}
@@ -515,7 +512,7 @@ func (p Port) validate() error {
 	// Download links (everything except git repositories, virtual ports and local
 	// file paths) must carry a checksum, otherwise the archive cannot be verified
 	// or pinned. Local file:/// sources are trusted the same way toolchains are.
-	if p.Package.Url != "_" &&
+	if p.Package.Url != "" &&
 		!strings.HasPrefix(p.Package.Url, "file:///") &&
 		!strings.HasSuffix(p.Package.Url, ".git") &&
 		strings.TrimSpace(p.Package.Checksum) == "" {

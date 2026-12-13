@@ -379,10 +379,10 @@ func (b *BuildConfig) Clone(repoUrl, repoRef, archiveName string, depth int) (er
 		if !fileio.PathExists(filepath.Join(b.PortConfig.RepoDir, ".git")) {
 			// Not a git repo: an interrupted clone, or a tree that lost its .git. Fetch it
 			// again, but only when that is actually possible:
-			//  - a virtual port (url = "_") has no remote, its sources are the developer's;
+			//  - a virtual port (empty url) has no remote, its sources are the developer's;
 			//  - an archive without a checksum cannot be restored or verified again, so keep
 			//    whatever is on disk, which is what happened before this check existed.
-			reFetchable := repoUrl != "_" && (strings.HasSuffix(repoUrl, ".git") || b.PortConfig.Checksum != "")
+			reFetchable := repoUrl != "" && (strings.HasSuffix(repoUrl, ".git") || b.PortConfig.Checksum != "")
 			if !reFetchable {
 				return nil
 			}
@@ -457,7 +457,7 @@ func (b *BuildConfig) Clone(repoUrl, repoRef, archiveName string, depth int) (er
 	// - pkgcache is configured.
 	// - current port is one of third-party ports.
 	// - checksum is not empty.
-	if repoUrl != "_" && pkgCache != nil && repoCache != nil {
+	if repoUrl != "" && pkgCache != nil && repoCache != nil {
 		isPrebuilt := b.buildSystem != nil && b.buildSystem.Name() == "prebuilt"
 		cacheKey := b.repoCacheKey(nameVersion)
 		repoInfo := pkgcache.RepoInfo{
@@ -499,7 +499,7 @@ func (b *BuildConfig) Clone(repoUrl, repoRef, archiveName string, depth int) (er
 				return err
 			}
 		}
-	} else if repoUrl != "_" {
+	} else if repoUrl != "" {
 		logger.Printf(logger.Title, "[fetch repo %s]", b.PortConfig.nameVersion())
 
 		// Check and repair resource.
@@ -563,7 +563,7 @@ func (b *BuildConfig) Clone(repoUrl, repoRef, archiveName string, depth int) (er
 	// For archive sources, cache before initializing local git tracking so the cache
 	// stays keyed by the original archive checksum without the generated .git directory.
 	// Store repo even checksum is empty, then can fill checksum in port.toml, if you want restore it from pkgcache/repos.
-	if repoUrl != "_" && repoCache != nil && !pkgCache.IsReadOnly() {
+	if repoUrl != "" && repoCache != nil && !pkgCache.IsReadOnly() {
 		archiveFile := filepath.Join(b.Ctx.Downloads(), archiveName)
 		cacheKey := b.repoCacheKey(nameVersion)
 		repoInfo := pkgcache.RepoInfo{

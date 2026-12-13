@@ -44,8 +44,8 @@ func ResolvePort(info PortInfo) ResolvedRef {
 		Checksum:    info.Checksum,
 	}
 
-	// Virtual port: url == "_"
-	if info.Url == "_" {
+	// Virtual port: url is empty.
+	if info.Url == "" {
 		result.SourceType = SourceVirtual
 		result.Url = "-"
 		result.OriginalRef = "-"

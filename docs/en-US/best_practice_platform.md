@@ -132,8 +132,8 @@ Let's look at a complete Linux platform configuration file `x86_64-linux-ubuntu-
 
 | Field | Required | Description | Examples |
 |-------|----------|-------------|----------|
-| `url` | ✅ | Rootfs download URL or local path. Supports http/https/ftp protocols. Local paths must start with `file:///`; `"_"` reuses the toolchain sysroot | `https://...ubuntu-base.tar.gz`<br>`file:///D:/sysroots/ubuntu.tar.gz` |
-| `sha256` | ❌ | Archive checksum. Required for http/ftp; not needed when `url = "_"` | `08442eca...` |
+| `url` | ❌ | Rootfs download URL or local path. Supports http/https/ftp protocols. Local paths must start with `file:///`; an empty `url = ""` reuses the toolchain sysroot | `https://...ubuntu-base.tar.gz`<br>`file:///D:/sysroots/ubuntu.tar.gz` |
+| `sha256` | ❌ | Archive checksum. Required for http/ftp; not needed when `url = ""` | `08442eca...` |
 | `archive` | ❌ | Rename the downloaded archive | `ubuntu-base.tar.xz` |
 | `path` | ✅ | Directory name after rootfs extraction | `ubuntu-base-20.04.5-base-amd64` |
 | `pkg_config_path` | ❌ | List of pkg-config search paths, relative to rootfs root directory |

@@ -64,7 +64,7 @@ func (r *Repair) CheckAndRepair(ctx context.Context) error {
 	case strings.HasPrefix(r.downloader.url, "file:///"):
 		return r.handleLocalFile()
 
-	case r.downloader.url == "_":
+	case r.downloader.url == "":
 		return nil
 
 	default:

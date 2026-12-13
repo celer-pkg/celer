@@ -82,7 +82,7 @@
 
 | 字段 | 必选 | 描述 | 示例 |
 |------|------|------|------|
-| url | ✅ | 库的代码仓库地址，可为 https、ftp 或 file:// 本地路径 | `https://github.com/google/glog.git` |
+| url | ✅ | 库的代码仓库地址，可为 https、ftp 或 file:// 本地路径；为空时表示虚拟端口，源码由本地提供 | `https://github.com/google/glog.git` |
 | ref | ✅ | 标签名、分支名、提交 ID 或压缩包版本号 | `v0.6.0`、`3.4.0` |
 | archive | ❌ | 下载压缩包时重命名文件名 | `glog-0.6.0.tar.gz` |
 | src_dir | ❌ | 指定 configure/CMakeLists.txt 所在目录 | `icu4c/source` |

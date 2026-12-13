@@ -329,7 +329,7 @@ func (e *Exporter) buildResolvedRefs() []refs.ResolvedRef {
 			Checksum:    port.Package.Checksum,
 		}
 		switch {
-		case port.Package.Url == "_":
+		case port.Package.Url == "":
 			ref.SourceType = refs.SourceVirtual
 			ref.Url, ref.OriginalRef = "-", "-"
 		case strings.HasSuffix(port.Package.Url, ".git"):
