@@ -23,6 +23,15 @@ import (
 )
 
 func (t *Toolchain) Validate() error {
+	name := strings.ToLower(strings.TrimSpace(t.Name))
+
+	// An MSVC-family toolchain can be pinned by toolset version instead of by
+	// install path. Resolve the actual Visual Studio root and toolset here:
+	// through vswhere when url is empty, or from the given local VS root.
+	if err := t.resolveMSVCInstall(name); err != nil {
+		return err
+	}
+
 	// Validate toolchain download url.
 	if t.Url == "" {
 		return fmt.Errorf("toolchain.url would be http url or local file url, but it's empty")
@@ -240,46 +249,14 @@ func (t *Toolchain) CheckAndRepair() error {
 
 // Detect detect local installed MSVC.
 func (t *Toolchain) Detect(toolchainName string) error {
-	if err := buildtools.CheckTools(t.ctx, "git", "vswhere"); err != nil {
-		return fmt.Errorf("vswhere is not available -> %w", err)
-	}
-
-	// Query all available msvc installation paths.
-	command := "vswhere -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath"
-	exector := cmd.NewExecutor("", command)
-	output, err := exector.ExecuteOutput()
-	if err != nil {
-		return err
-	}
-
-	// Trim the output.
-	msvcDir := strings.TrimSpace(output)
-	if msvcDir == "" {
-		return fmt.Errorf("msvc not found, please install msvc first")
-	}
-
-	switch toolchainName {
-	case "", "msvc", "clang-cl":
-		version, err := t.findLatestMSVCVersion(filepath.Join(msvcDir, "VC", "Tools", "MSVC"))
-		if err != nil {
-			return err
-		}
-		t.Version = version
-
-	case "clang":
-		t.Version = "" // clang version is not required
-
-	default:
-		return fmt.Errorf("unsupported toolchain name: %s", toolchainName)
-	}
-
-	t.Url = "file:///" + msvcDir
 	// In windows, if no toolchain name is specified, use msvc as default.
 	t.Name = expr.If(toolchainName == "", "msvc", toolchainName)
 	t.SystemName = "Windows"
 	t.SystemProcessor = "x86_64"
 	t.Host = "x86_64-w64-mingw32"
 
+	// Leave url empty so Validate resolves the installed VS root and toolset
+	// version (the newest when no version is pinned).
 	if err := t.Validate(); err != nil {
 		return err
 	}
@@ -292,6 +269,99 @@ func (t *Toolchain) Detect(toolchainName string) error {
 	return nil
 }
 
+// vsInstalls returns every Visual Studio installation that provides the x86/x64
+// C++ tools. vswhere prints one installation path per line.
+func (t *Toolchain) vsInstalls() ([]string, error) {
+	if err := buildtools.CheckTools(t.ctx, "git", "vswhere"); err != nil {
+		return nil, fmt.Errorf("vswhere is not available -> %w", err)
+	}
+
+	command := "vswhere -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath"
+	output, err := cmd.NewExecutor("", command).ExecuteOutput()
+	if err != nil {
+		return nil, err
+	}
+
+	var installs []string
+	for _, line := range strings.Split(output, "\n") {
+		if line = strings.TrimSpace(line); line != "" {
+			installs = append(installs, line)
+		}
+	}
+	return installs, nil
+}
+
+// resolveMSVCInstall resolves the Visual Studio root and toolset version for an
+// MSVC-family toolchain. When url is empty the root is discovered through
+// vswhere; for a local VS url the given root is used. The pinned version is
+// matched against the installed toolsets, so a platform can lock a toolset
+// version without depending on where Visual Studio is installed.
+func (t *Toolchain) resolveMSVCInstall(name string) error {
+	if name != "msvc" && name != "clang" && name != "clang-cl" {
+		return nil
+	}
+
+	var roots []string
+	switch {
+	case t.Url == "":
+		installs, err := t.vsInstalls()
+		if err != nil {
+			return err
+		}
+		roots = installs
+	case strings.HasPrefix(t.Url, "file:///"):
+		root := strings.TrimPrefix(t.Url, "file:///")
+		// A local archive (or a missing path) is handled by the main switch.
+		if state, err := os.Stat(root); err != nil || !state.IsDir() {
+			return nil
+		}
+		roots = []string{root}
+	default:
+		// Downloaded toolchains (http/ftp) keep their configured version.
+		return nil
+	}
+	if len(roots) == 0 {
+		return fmt.Errorf("no Visual Studio installation with the C++ tools was found")
+	}
+
+	if name == "clang" {
+		// The LLVM bundled with Visual Studio has no toolset version.
+		for _, root := range roots {
+			if fileio.PathExists(filepath.Join(root, "VC", "Tools", "Llvm", t.arch(), "bin")) {
+				t.Url = "file:///" + root
+				t.Version = ""
+				return nil
+			}
+		}
+		return fmt.Errorf("no Visual Studio installation with the bundled LLVM was found")
+	}
+
+	var (
+		bestRoot    string
+		bestVersion string
+		available   []string
+	)
+	for _, root := range roots {
+		for _, version := range msvcVersions(filepath.Join(root, "VC", "Tools", "MSVC")) {
+			available = append(available, fmt.Sprintf("%s (%s)", version, root))
+			if !msvcVersionMatches(t.Version, version) {
+				continue
+			}
+			if bestVersion == "" || expr.CompareVersion(version, bestVersion) > 0 {
+				bestRoot, bestVersion = root, version
+			}
+		}
+	}
+	if bestRoot == "" {
+		return fmt.Errorf("no installed MSVC toolset matches version %q; available: %s",
+			t.Version, strings.Join(available, ", "))
+	}
+
+	t.Url = "file:///" + bestRoot
+	t.Version = bestVersion
+	return nil
+}
+
 func (Toolchain) arch() string {
 	switch runtime.GOARCH {
 	case "amd64", "arm64":
@@ -301,27 +371,6 @@ func (Toolchain) arch() string {
 	default:
 		panic("unsupported arch: " + runtime.GOARCH)
 	}
-}
-
-func (t Toolchain) findLatestMSVCVersion(msvcDir string) (string, error) {
-	entries, err := os.ReadDir(msvcDir)
-	if err != nil {
-		return "", err
-	}
-
-	var latest string
-	for _, entry := range entries {
-		if entry.IsDir() {
-			name := entry.Name()
-			if latest == "" || expr.CompareVersion(name, latest) > 0 {
-				latest = name
-			}
-		}
-	}
-	if latest == "" {
-		return "", fmt.Errorf("no MSVC versions found in %s", msvcDir)
-	}
-	return latest, nil
 }
 
 func (w *WindowsKit) Detect(msvc *context.MSVC) error {
@@ -378,4 +427,32 @@ func (w WindowsKit) normalizeVersion(version string) string {
 		return version + ".0"
 	}
 	return version
+}
+
+// msvcVersions returns the toolset versions installed under msvcDir.
+func msvcVersions(msvcDir string) []string {
+	entries, err := os.ReadDir(msvcDir)
+	if err != nil {
+		return nil
+	}
+
+	var versions []string
+	for _, entry := range entries {
+		if entry.IsDir() {
+			versions = append(versions, entry.Name())
+		}
+	}
+	return versions
+}
+
+// msvcVersionMatches reports whether the pinned version want matches the
+// installed toolset version. "14.50" matches any 14.50.x patch, while a full
+// version such as "14.50.35717" must match exactly. An empty want matches any
+// installed toolset.
+func msvcVersionMatches(versionWant, versionInstalled string) bool {
+	versionWant = strings.TrimSpace(versionWant)
+	if versionWant == "" || versionWant == versionInstalled {
+		return true
+	}
+	return strings.Count(versionWant, ".") == 1 && strings.HasPrefix(versionInstalled, versionWant+".")
 }
