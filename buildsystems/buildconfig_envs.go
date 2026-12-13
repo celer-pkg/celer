@@ -351,7 +351,7 @@ func (b *BuildConfig) setLanguageStandard() {
 	if cstandard != "" {
 		var cflag string
 		switch toolchain.GetName() {
-		case "gcc", "clang":
+		case "gcc", "clang", "qcc":
 			cflag = "-std=" + cstandard
 
 		case "msvc", "clang-cl":
@@ -369,7 +369,7 @@ func (b *BuildConfig) setLanguageStandard() {
 	if cxxstandard != "" {
 		var cxxflag string
 		switch toolchain.GetName() {
-		case "gcc", "clang":
+		case "gcc", "clang", "qcc":
 			cxxflag = "-std=" + cxxstandard
 
 		case "msvc", "clang-cl":

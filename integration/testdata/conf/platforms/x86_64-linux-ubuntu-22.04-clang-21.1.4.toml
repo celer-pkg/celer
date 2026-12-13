@@ -4,6 +4,7 @@
   path = "LLVM-21.1.4-Linux-X64/bin"
   name = "clang"
   version = "21.1.4"
+  cxx_standard = "c++14"
   system_name = "linux"
   system_processor = "x86_64"
   host = "x86_64-linux-gnu"
