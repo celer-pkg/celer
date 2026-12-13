@@ -132,8 +132,8 @@
 
 | 字段 | 必选 | 描述 | 示例 |
 |------|------|------|------|
-| `url` | ✅ | 根文件系统下载地址或本地路径。支持 http/https/ftp 协议，本地路径需以 `file:///` 开头；`"_"` 表示复用工具链自带 sysroot | `https://...ubuntu-base.tar.gz`<br>`file:///D:/sysroots/ubuntu.tar.gz` |
-| `sha256` | ❌ | 压缩包校验值。http/ftp 时必填；`url = "_"` 时不需要 | `08442eca...` |
+| `url` | ❌ | 根文件系统下载地址或本地路径。支持 http/https/ftp 协议，本地路径需以 `file:///` 开头；`url = ""` 表示复用工具链自带 sysroot | `https://...ubuntu-base.tar.gz`<br>`file:///D:/sysroots/ubuntu.tar.gz` |
+| `sha256` | ❌ | 压缩包校验值。http/ftp 时必填；`url = ""` 时不需要 | `08442eca...` |
 | `archive` | ❌ | 重命名下载的压缩包 | `ubuntu-base.tar.xz` |
 | `path` | ✅ | 根文件系统解压后的目录名 | `ubuntu-base-20.04.5-base-amd64` |
 | `pkg_config_path` | ❌ | pkg-config 搜索路径列表，相对于 rootfs 根目录 | `["usr/lib/x86_64-linux-gnu/pkgconfig", "usr/share/pkgconfig"]` |

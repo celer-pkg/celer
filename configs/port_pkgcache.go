@@ -288,7 +288,7 @@ func (p Port) doGetCommitHash(nameVersion string, native bool) (string, error) {
 	}
 
 	// No commit hash for virtual project.
-	if port.Package.Url == "_" {
+	if port.Package.Url == "" {
 		return "", nil
 	}
 

@@ -118,7 +118,7 @@ pkgcache/repos/x264/x264@stable.tar.gz
 - 当前不是 offline 模式
 - 已配置 pkgcache 后端（fs 或 minio）
 - 当前库定义在 `ports/` 目录中（通过 `shouldCacheRepo()` 检查）
-- 当前包不是虚拟端口（`url != "_"`）
+- 当前包不是虚拟端口（`url != ""`）
 
 ### 什么时候会写入 repo 缓存？
 

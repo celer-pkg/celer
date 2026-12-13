@@ -73,7 +73,7 @@ The following are fields and their descriptions:
 
 | Field | Description |
 | --- | --- |
-| url | The url to clone or download library code, it can be https or ftp, or **file:///** for local directory or repo. |
+| url | The url to clone or download library code, it can be https or ftp, or **file:///** for local directory or repo. An empty url means a virtual port whose sources are provided locally. |
 | ref | Tag name, branch name, commit id, or version in archive filename. |
 | archive | Optional, only works when url is not a git url. Used to rename downloaded archive file. |
 | src_dir | Optional, used to specify where **configure** or **CMakeLists.txt** is located. |

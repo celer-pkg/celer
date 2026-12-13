@@ -117,7 +117,7 @@ Celer tries repo cache before clone/download when all of these are true:
 - a pkgcache backend is configured
 - The current library is defined in `ports/` directory (checked via `shouldCacheRepo()`)
 - The current source directory does not exist, or it exists but is empty
-- The current package is not a virtual port (`url != "_"`)
+- The current package is not a virtual port (`url != ""`)
 
 ### When does Celer write repo cache?
 

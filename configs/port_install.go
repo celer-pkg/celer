@@ -391,8 +391,8 @@ func (p Port) Clone(allSources bool) error {
 		}
 	}
 
-	// url with "_" means virtual port, no need to clone.
-	if p.Package.Url != "_" {
+	// An empty url means virtual port, no need to clone.
+	if p.Package.Url != "" {
 		// Repo may archived in pkgcache/repos with filename of commit hash,
 		// we prefer clone with commit, so that repo can restore from pkgcache/repos.
 		repoRef := expr.If(p.Package.Checksum != "", p.Package.Checksum, p.Package.Ref)
@@ -869,7 +869,7 @@ func (p *Port) doInstallFromSource() error {
 		// Non-pip virtual ports may have no build output. Pip ports are
 		// cacheable even they have no local source tree.
 		repoExists := fileio.IsNotEmpty(p.MatchedConfig.PortConfig.RepoDir)
-		if p.Package.Url == "_" && (p.MatchedConfig.BuildSystem != "pip" || repoExists) {
+		if p.Package.Url == "" && (p.MatchedConfig.BuildSystem != "pip" || repoExists) {
 			return nil
 		}
 
