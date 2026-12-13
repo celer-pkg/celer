@@ -198,6 +198,8 @@ The following are fields and their descriptions:
 - c_standard's candicated values：**c90**, **c99**, **c11**, **c17**, **c23**；  
 - cxx_standard's candicated values：**c++11**、**c++14**、**c++17**、**c++20**；
 
+>**Note:** `cxx_standard` is also a selector. When it is set and the current toolchain defines a lower `cxx_standard` in `celer.toml`, the `build_config` does not match. An unset toolchain standard is treated as unknown and does not restrict matching.
+
 ### build_type
 
 &emsp;&emsp;Optional selector matching the current build type (the `build_type` defined in celer.toml). When `build_type` is set on a `build_config`, the config is selected **only when** it equals the current build type; this lets a port ship distinct configs per build type — for example prebuilt Windows packages, whose release and debug libraries must not be mixed. Unset to match any build type.

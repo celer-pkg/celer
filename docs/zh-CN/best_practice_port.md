@@ -208,6 +208,8 @@
 - c_standard 的候选值：**c90**, **c99**, **c11**, **c17**, **c23**;
 - cxx_standard 的候选值：**c++11**、**c++14**、**c++17**、**c++20**；
 
+>**注意：** `cxx_standard` 同时也是一个选择器。当它被设置，且当前 toolchain 在 `celer.toml` 中定义的 `cxx_standard` 更低时，该 `build_config` 不会命中。toolchain 未设置标准时视为未知，不限制匹配。
+
 ### build_type
 
 &emsp;&emsp;可选选择器，按当前构建类型匹配（即 celer.toml 中定义的 `build_type`）。当某个 `build_config` 设置了 `build_type` 时，**只有它与当前构建类型相同时**该配置才会被选中——这使得同一端口可以为不同的构建类型提供不同的配置，例如 Windows 的预编译包，其 release 与 debug 库不能混用。不设置则匹配任意构建类型。
