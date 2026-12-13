@@ -41,6 +41,7 @@ type fakeToolchain struct {
 	version         string
 	systemName      string
 	systemProcessor string
+	cStandard       string
 	cxxStandard     string
 }
 
@@ -48,6 +49,7 @@ func (f fakeToolchain) GetName() string            { return f.name }
 func (f fakeToolchain) GetVersion() string         { return f.version }
 func (f fakeToolchain) GetSystemName() string      { return f.systemName }
 func (f fakeToolchain) GetSystemProcessor() string { return f.systemProcessor }
+func (f fakeToolchain) GetCStandard() string       { return f.cStandard }
 func (f fakeToolchain) GetCXXStandard() string     { return f.cxxStandard }
 
 type fakeProject struct {

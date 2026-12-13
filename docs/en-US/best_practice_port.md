@@ -198,7 +198,7 @@ The following are fields and their descriptions:
 - c_standard's candicated values：**c90**, **c99**, **c11**, **c17**, **c23**；  
 - cxx_standard's candicated values：**c++11**、**c++14**、**c++17**、**c++20**；
 
->**Note:** `cxx_standard` is also a selector. When it is set and the current toolchain declares a lower `cxx_standard` in its platform config, the `build_config` does not match. An unset toolchain standard is treated as unknown and does not restrict matching.
+>**Note:** `c_standard` and `cxx_standard` are also selectors. When one is set and the current toolchain declares a lower `c_standard`/`cxx_standard` in its platform config, the `build_config` does not match. An unset toolchain standard is treated as unknown and does not restrict matching.
 
 ### build_type
 
