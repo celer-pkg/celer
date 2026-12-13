@@ -98,6 +98,20 @@ func (b b2) Configure(options []string) error {
 		return err
 	}
 
+	// The Boost.Build bootstrap engine is old C++ code that may not compile
+	// with the configured (usually newer) C++ standard, so build it without the
+	// language-standard flag. The Boost libraries still get the standard through
+	// the `cxxstd` property in buildOptions.
+	removeLanguageStandard := func(flags string) string {
+		var kept []string
+		for _, field := range strings.Fields(flags) {
+			if !strings.HasPrefix(field, "-std=") && !strings.HasPrefix(field, "/std:") {
+				kept = append(kept, field)
+			}
+		}
+		return strings.Join(kept, " ")
+	}
+
 	// Execute configure.
 	title := fmt.Sprintf("[configure %s]", b.PortConfig.nameVersion())
 	configure := expr.If(runtime.GOOS == "windows", "bootstrap.bat", "./bootstrap.sh")
@@ -105,6 +119,10 @@ func (b b2) Configure(options []string) error {
 	executor := b.newExecutor(title, configure)
 	executor.SetWorkDir(b.PortConfig.SrcDir)
 	executor.SetLogPath(b.GetLogPath("configure"))
+
+	executor.SetEnv("CFLAGS", removeLanguageStandard(os.Getenv("CFLAGS")))
+	executor.SetEnv("CXXFLAGS", removeLanguageStandard(os.Getenv("CXXFLAGS")))
+
 	if err := executor.Execute(); err != nil {
 		return err
 	}
@@ -242,6 +260,18 @@ func (b b2) buildOptions() ([]string, error) {
 			options = append(options, fmt.Sprintf(`cflags="--sysroot=%s"`, sysroot))
 			options = append(options, fmt.Sprintf(`cxxflags="--sysroot=%s"`, sysroot))
 			options = append(options, fmt.Sprintf(`linkflags="--sysroot=%s"`, sysroot))
+		}
+	}
+
+	// Pass the C++ standard to b2 explicitly so it applies to the Boost
+	// libraries, while the bootstrap engine is built without it (see Configure).
+	// qcc uses a custom toolset that does not understand the cxxstd feature.
+	if toolchainName != "qcc" {
+		standard := expr.If(b.CXXStandard != "", b.CXXStandard, toolchain.GetCXXStandard())
+		if standard != "" && !slices.ContainsFunc(options, func(opt string) bool {
+			return strings.HasPrefix(opt, "cxxstd=")
+		}) {
+			options = append(options, "cxxstd="+strings.TrimPrefix(standard, "c++"))
 		}
 	}
 

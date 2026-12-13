@@ -208,7 +208,7 @@
 - c_standard 的候选值：**c90**, **c99**, **c11**, **c17**, **c23**;
 - cxx_standard 的候选值：**c++11**、**c++14**、**c++17**、**c++20**；
 
->**注意：** `cxx_standard` 同时也是一个选择器。当它被设置，且当前 toolchain 在 `celer.toml` 中定义的 `cxx_standard` 更低时，该 `build_config` 不会命中。toolchain 未设置标准时视为未知，不限制匹配。
+>**注意：** `cxx_standard` 同时也是一个选择器。当它被设置，且当前 toolchain 在平台toml 中定义的 `cxx_standard` 更低时，该 `build_config` 不会命中。toolchain 未设置标准时视为未知，不限制匹配。
 
 ### build_type
 
