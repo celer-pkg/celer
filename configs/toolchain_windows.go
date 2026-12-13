@@ -353,8 +353,8 @@ func (t *Toolchain) resolveMSVCInstall(name string) error {
 		}
 	}
 	if bestRoot == "" {
-		return fmt.Errorf("no installed MSVC toolset matches version %q; available: %s",
-			t.Version, strings.Join(available, ", "))
+		return fmt.Errorf("no installed MSVC toolset matches version %q, available:\n%s",
+			t.Version, strings.Join(available, "\n"))
 	}
 
 	t.Url = "file:///" + bestRoot
