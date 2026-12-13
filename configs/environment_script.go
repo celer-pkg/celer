@@ -83,10 +83,10 @@ func (c *Celer) GenerateEnvironmentScript() error {
 
 		cflags, cxxflags, ldflags := toolchain.effectiveFlags("release")
 		if std := toolchain.GetCStandard(); std != "" {
-			cflags = append(cflags, standardFlag(toolchain.GetName(), std))
+			cflags = append(cflags, cStandardFlag(toolchain.GetName(), std))
 		}
 		if std := toolchain.GetCXXStandard(); std != "" {
-			cxxflags = append(cxxflags, standardFlag(toolchain.GetName(), std))
+			cxxflags = append(cxxflags, cxxStandardFlag(toolchain.GetName(), std))
 		}
 		env.cflags = strings.Join(cflags, " ")
 		env.cxxflags = strings.Join(cxxflags, " ")
@@ -96,12 +96,21 @@ func (c *Celer) GenerateEnvironmentScript() error {
 	return env.writeScript()
 }
 
-// standardFlag returns the -std=<x> (/std:<x> for MSVC) flag matching
-// setLanguageStandard in buildconfig_envs.go.
-func standardFlag(toolchainName, std string) string {
+func cxxStandardFlag(toolchainName, std string) string {
 	switch toolchainName {
 	case "gcc", "clang":
 		return "-std=" + std
+	case "msvc", "clang-cl":
+		return "/std:" + std
+	default:
+		return ""
+	}
+}
+
+func cStandardFlag(toolchainName, std string) string {
+	switch toolchainName {
+	case "gcc", "clang":
+		return "-std=gnu" + strings.TrimPrefix(std, "c")
 	case "msvc", "clang-cl":
 		return "/std:" + std
 	default:
