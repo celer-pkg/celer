@@ -4,6 +4,7 @@
   path = "clang+llvm-22.1.8-x86_64-pc-windows-msvc/bin"
   name = "clang"
   version = "22.1.8"
+  c_standard = "c17"
   cxx_standard = "c++20"
   system_name = "Windows"
   system_processor = "x86_64"

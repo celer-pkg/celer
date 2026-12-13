@@ -604,6 +604,21 @@ func (p Port) matchBuildConfig(config buildsystems.BuildConfig) bool {
 		}
 	}
 
+	// Filter by C standard: the port declares the minimum C standard it needs.
+	// If the current toolchain is configured with an older standard, the
+	// build_config cannot satisfy the port and must not be selected.
+	if required := strings.TrimSpace(config.CStandard); required != "" {
+		if toolchain := p.ctx.Platform().GetToolchain(); toolchain != nil {
+			if current := strings.TrimSpace(toolchain.GetCStandard()); current != "" {
+				requiredRank := slices.Index(buildsystems.CStandards, required)
+				currentRank := slices.Index(buildsystems.CStandards, current)
+				if requiredRank >= 0 && currentRank >= 0 && currentRank < requiredRank {
+					return false
+				}
+			}
+		}
+	}
+
 	// In prebuilt Windows packages, release and debug libraries generally cannot be mixed,
 	// if build_type is specified, we must compare it with current build_type from celer.toml.
 	if config.BuildType != "" && !strings.EqualFold(config.BuildType, p.ctx.BuildType()) {

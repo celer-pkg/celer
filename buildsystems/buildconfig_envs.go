@@ -352,7 +352,7 @@ func (b *BuildConfig) setLanguageStandard() {
 		var cflag string
 		switch toolchain.GetName() {
 		case "gcc", "clang", "qcc":
-			cflag = "-std=" + cstandard
+			cflag = "-std=gnu" + strings.TrimPrefix(cstandard, "c")
 
 		case "msvc", "clang-cl":
 			cflag = "/std:" + cstandard

@@ -607,7 +607,12 @@ func (b bazel) generateBazelrc(ccToolchainDir string) (string, error) {
 		writeLibDir(&buffer, filepath.ToSlash(b.ExprVars.Expand(dir)))
 	}
 	if b.CStandard != "" {
-		writeFlags(&buffer, "-std="+b.CStandard, "copt")
+		copt := "-std=" + b.CStandard
+		switch toolchain.GetName() {
+		case "gcc", "clang", "qcc":
+			copt = "-std=gnu" + strings.TrimPrefix(b.CStandard, "c")
+		}
+		writeFlags(&buffer, copt, "copt")
 	}
 	if b.CXXStandard != "" {
 		writeFlags(&buffer, "-std="+b.CXXStandard, "cxxopt")

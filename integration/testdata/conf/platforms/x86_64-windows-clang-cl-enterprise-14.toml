@@ -2,6 +2,7 @@
   url = "file:///C:/Program Files/Microsoft Visual Studio/18/Enterprise"
   name = "clang-cl"
   version = "14.52"
+  c_standard = "c17"
   cxx_standard = "c++20"
   system_name = "windows"
   system_processor = "x86_64"
