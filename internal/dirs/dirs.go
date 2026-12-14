@@ -1,6 +1,7 @@
 package dirs
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -10,6 +11,7 @@ import (
 
 var (
 	WorkspaceDir     string // "."
+	HasWorkspace     bool   // Whether a workspace root was found from the cwd.
 	ConfDir          string // "conf"
 	ConfPlatformsDir string // "conf/platforms"
 	ConfProjectsDir  string // "conf/projects"
@@ -113,6 +115,59 @@ func NewTmpStagingDir(nameVersion string) (string, error) {
 	return dir, nil
 }
 
+// AcquireLock takes an exclusive, non-blocking lock for the workspace.
+// It returns a release function and true when the lock is held. If another
+// celer process already holds it, ok is false and err is nil.
+func AcquireLock() (unlock func(), ok bool, err error) {
+	if err := os.MkdirAll(TmpDir, os.ModePerm); err != nil {
+		return nil, false, err
+	}
+
+	file, locked, err := tryLockFile(filepath.Join(TmpDir, ".celer.lock"))
+	if err != nil || !locked {
+		return nil, false, err
+	}
+	return func() { unlockFile(file) }, true, nil
+}
+
+// CleanTmp removes celer-owned temporary entries under the workspace tmp
+// directory. Only entries created by celer (prefixes "staging-" and "files-")
+// are removed.
+func CleanTmp() error {
+	entries, err := os.ReadDir(TmpDir)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return err
+	}
+
+	var errs []error
+	for _, entry := range entries {
+		name := entry.Name()
+		if !strings.HasPrefix(name, "staging-") && !strings.HasPrefix(name, "files-") {
+			continue
+		}
+		if err := removeAllWithRetry(filepath.Join(TmpDir, name)); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	return errors.Join(errs...)
+}
+
+// removeAllWithRetry retries os.RemoveAll a few times because build tools on
+// Windows may release file handles slightly after they exit.
+func removeAllWithRetry(path string) error {
+	var err error
+	for range 3 {
+		if err = os.RemoveAll(path); err == nil {
+			return nil
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+	return err
+}
+
 func RemoveAllForTest() {
 	os.RemoveAll(filepath.Join(WorkspaceDir, "celer.toml"))
 	os.RemoveAll(TmpDir)
@@ -129,26 +184,27 @@ func init() {
 	}
 
 	// Find workspace dir from current dir.
-	workspaceDir := findWorkspaceRoot(currentDir)
+	workspaceDir, found := findWorkspaceRoot(currentDir)
+	HasWorkspace = found
 	Init(workspaceDir)
 }
 
 // findWorkspaceRoot walks up from startDir until it finds a directory
 // containing celer.toml. If not found, returns startDir unchanged.
-func findWorkspaceRoot(currentDir string) string {
+func findWorkspaceRoot(currentDir string) (string, bool) {
 	dir := currentDir
 
 	for {
 		for _, item := range []string{"celer.toml", "conf", "ports"} {
 			if _, err := os.Stat(filepath.Join(dir, item)); err == nil {
-				return dir
+				return dir, true
 			}
 		}
 
 		// If reached root, fall back to original dir.
 		parent := filepath.Dir(dir)
 		if parent == dir {
-			return currentDir
+			return currentDir, false
 		}
 		dir = parent
 	}
