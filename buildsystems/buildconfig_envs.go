@@ -122,19 +122,27 @@ func (b *BuildConfig) setupEnvs() {
 		}
 	}
 
+	// Let binaries built by celer locate their sibling libraries through the
+	// $ORIGIN rpath in both the staging (<...>/{bin,lib}) and installed
+	// (<prefix>/{bin,lib}) layouts.
 	if b.buildSystem.Name() != "cmake" {
-		// Let binaries built by celer locate their sibling libraries through the
-		// $ORIGIN rpath in both the staging (<...>/{bin,lib}) and installed
-		// (<prefix>/{bin,lib}) layouts.
 		toolchain := b.Ctx.Platform().GetToolchain()
 		if strings.ToLower(toolchain.GetSystemName()) == "linux" && runtime.GOOS == "linux" {
-			b.envBackup.setenv("LDFLAGS", env.JoinSpace(
+			rpaths := []string{
 				"-Wl,-rpath=\\$$ORIGIN/../lib",
 				"-Wl,-rpath=\\$$ORIGIN/../lib64",
-				// This allows libraries in <prefix>/lib can be resolves by lib/pythonX/site-packages.
+				// This allows libraries in <prefix>/lib can be resolved by "lib/pythonX/site-packages".
 				"-Wl,-rpath=\\$$ORIGIN/../..",
-				os.Getenv("LDFLAGS"),
-			))
+			}
+
+			// Host makefile builds run freshly built binaries before install (e.g. CPython's
+			// import self-check), so let them find host deps in the dev staging lib dir.
+			if b.buildSystem.Name() == "makefiles" && (b.DevDep || b.HostDev) {
+				devLibDir := filepath.Join(b.PortConfig.StagingDir, b.PortConfig.LibraryDir, "lib")
+				rpaths = append(rpaths, "-Wl,-rpath="+filepath.ToSlash(devLibDir))
+			}
+
+			b.envBackup.setenv("LDFLAGS", env.JoinSpace(append(rpaths, os.Getenv("LDFLAGS"))...))
 		}
 
 		devTargetDir := filepath.Join(b.PortConfig.StagingDir, b.PortConfig.HostName+"-dev")
