@@ -370,18 +370,11 @@ func (c *Celer) targetPythonMinorVersion() string {
 		version = pythonConfig.GetVersion()
 	}
 	if version == "" {
-		for _, item := range c.project.Vars {
-			if key, value, ok := strings.Cut(item, "="); ok && strings.TrimSpace(key) == "PYTHON_VERSION" {
-				version = strings.TrimSpace(value)
-				break
-			}
-		}
-	}
-	if version == "" {
 		version = buildtools.GetDefaultPythonVersion()
 	}
 
-	parts := strings.Split(version, ".")
+	// Cut the "major.minor" prefix of a Python version string, e.g. "3.12" for "3.12.16".
+	parts := strings.Split(strings.TrimSpace(version), ".")
 	if len(parts) < 2 {
 		return ""
 	}

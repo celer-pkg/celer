@@ -58,6 +58,7 @@ These are injected after platform loading.
 | --- | --- | --- |
 | `${PYTHON_PATH}` | detected Python3 | Python3 executable path (relative to workspace) |
 | `${PYTHON_VENV_DIR}` | detected Python3 | Absolute path to the venv root directory |
+| `${PYTHON_VERSION}` | `[python].version`, else detected Python | Python major.minor, e.g. `3.12` |
 
 ## Port Build Variables
 

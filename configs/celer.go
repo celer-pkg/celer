@@ -612,9 +612,19 @@ func (c *Celer) loadProjectVars() {
 			continue
 		}
 
+		// PYTHON_VERSION is always derived from [python]; users cannot set it.
+		if key == "PYTHON_VERSION" {
+			logger.Printf(logger.Warning, "ignoring PYTHON_VERSION in project vars, it is derived from [python] version")
+			continue
+		}
+
 		value := strings.TrimSpace(parts[1])
 		value = strings.Trim(value, `"`)
 		value = c.exprVars.Expand(value)
 		c.exprVars.Put(key, value)
 	}
+
+	// Infer PYTHON_VERSION (e.g. "3.12") from the project's [python] config, falling
+	// back to the system Python the venv is created from.
+	c.exprVars.Put("PYTHON_VERSION", c.targetPythonMinorVersion())
 }
