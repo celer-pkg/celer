@@ -58,6 +58,7 @@
 | --- | --- | --- |
 | `${PYTHON_PATH}` | 自动识别 Python3 | Python3 可执行文件路径（相对于工作区） |
 | `${PYTHON_VENV_DIR}` | 自动识别 Python3 | 虚拟环境根目录的绝对路径 |
+| `${PYTHON_VERSION}` | `[python].version`，未配置时取系统 Python | Python 主次版本号，如 `3.12` |
 
 ## 端口构建变量
 
