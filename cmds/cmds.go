@@ -4,6 +4,8 @@ import (
 	"strings"
 
 	"github.com/celer-pkg/celer/configs"
+	"github.com/celer-pkg/celer/internal/dirs"
+	"github.com/celer-pkg/celer/internal/logger"
 
 	"github.com/spf13/cobra"
 )
@@ -53,6 +55,22 @@ var rootCmd = &cobra.Command{
 
 // Execute register all commands and executes the command.
 func Execute() error {
+	// Hold the workspace lock for the process lifetime so a concurrently starting celer process
+	// will not wipe this process's active staging/files dirs.
+	if dirs.HasWorkspace {
+		unlock, locked, err := dirs.AcquireLock()
+		if err != nil {
+			logger.PrintWarning("failed to acquire workspace lock -> %v", err)
+		} else if locked {
+			defer unlock()
+
+			// Clean tmp data from previous crashed runs.
+			if err := dirs.CleanTmp(); err != nil {
+				logger.PrintWarning("failed to clean workspace tmp dir -> %v", err)
+			}
+		}
+	}
+
 	commands := []Command{
 		&VersionCmd{},
 		&ClientCmd{},
