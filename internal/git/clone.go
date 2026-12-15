@@ -91,6 +91,9 @@ func (c Clone) execGit(title, command string) error {
 
 func (c Clone) cloneArgs(depth int) []string {
 	args := []string{"clone"}
+	// Never rewrite line endings: autotools/m4 and generated patches require
+	// source files to stay byte-identical.
+	args = append(args, "-c", "core.autocrlf=false")
 	if runtime.GOOS == "windows" {
 		// Repos like qtwebengine contain paths exceeding the 260-char MAX_PATH
 		// limit on Windows; -c applies core.longpaths to the cloned repo and
@@ -197,7 +200,7 @@ func (c Clone) updateSubmodules(title, targetName string) error {
 		return nil
 	}
 
-	if err := c.execGit(title+" (clone submodule)", "git submodule update --init --recursive"); err != nil {
+	if err := c.execGit(title+" (clone submodule)", "git -c core.autocrlf=false submodule update --init --recursive"); err != nil {
 		return fmt.Errorf("failed to update submodules for '%s' -> %w", targetName, err)
 	}
 
