@@ -324,6 +324,32 @@ func (c *Celer) InitWithPlatform(platform string, opts InitOption) error {
 	// Must init at the end of InitWithPlatform, because it depends on the celer fields.
 	c.exprVars.Init(c)
 
+	// Expose the Windows SDK so ports can pass SDK paths as CMake cache
+	// variables while CMAKE_FIND_ROOT_PATH_MODE_* stays ONLY.
+	if c.platform.WindowsKit != nil {
+		windowsKit := c.platform.WindowsKit
+		includeRoot := filepath.Join(windowsKit.InstalledDir, "Include", windowsKit.Version)
+		systemProcessor := strings.ToLower(c.platform.Toolchain.SystemProcessor)
+		arch := "x64"
+
+		switch systemProcessor {
+		case "x86_64", "amd64":
+			arch = "x64"
+		case "aarch64", "arm64":
+			arch = "arm64"
+		case "i686", "x86":
+			arch = "x86"
+		default:
+			return fmt.Errorf("unknown system processor: %s", systemProcessor)
+		}
+
+		c.exprVars.Put("WINDOWS_SDK_DIR", filepath.ToSlash(windowsKit.InstalledDir))
+		c.exprVars.Put("WINDOWS_SDK_VERSION", windowsKit.Version)
+		c.exprVars.Put("WINDOWS_SDK_INCLUDE_DIR", filepath.ToSlash(filepath.Join(includeRoot, "um")))
+		c.exprVars.Put("WINDOWS_SDK_SHARED_INCLUDE_DIR", filepath.ToSlash(filepath.Join(includeRoot, "shared")))
+		c.exprVars.Put("WINDOWS_SDK_LIB_DIR", filepath.ToSlash(filepath.Join(windowsKit.InstalledDir, "Lib", windowsKit.Version, "um", arch)))
+	}
+
 	// Load project-level variables to exprVars.
 	c.loadProjectVars()
 

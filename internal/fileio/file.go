@@ -427,19 +427,16 @@ func RemoveFolderRecursively(path string) error {
 
 // ToCygpath convert windows path to cygpath.
 func ToCygpath(path string) string {
-	if runtime.GOOS == "windows" {
-		path = filepath.Clean(path)
-		path = filepath.ToSlash(path)
-
-		// Handle disk driver（for example: `C:/` → `/c/`）
-		if len(path) >= 2 && path[1] == ':' {
-			drive := strings.ToLower(string(path[0]))
-			path = "/" + drive + path[2:]
-		}
-
+	if runtime.GOOS != "windows" {
 		return path
 	}
 
+	// Handle disk driver（for example: `C:/` → `/c/`）
+	path = filepath.ToSlash(filepath.Clean(path))
+	if len(path) >= 2 && path[1] == ':' {
+		drive := strings.ToLower(string(path[0]))
+		path = "/" + drive + path[2:]
+	}
 	return path
 }
 

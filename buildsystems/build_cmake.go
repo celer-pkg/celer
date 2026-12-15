@@ -113,6 +113,9 @@ func (c cmake) configureOptions() ([]string, error) {
 		options = slices.DeleteFunc(options, func(element string) bool {
 			return strings.HasPrefix(element, "-DCMAKE_BUILD_TYPE=")
 		})
+		if !hasCMakeConfigurationTypes(options) {
+			options = append(options, "-DCMAKE_CONFIGURATION_TYPES=Debug;Release;RelWithDebInfo;MinSizeRel")
+		}
 	} else {
 		// Append `CMAKE_BUILD_TYPE` if not contains it.
 		hasCMakeBuildType := slices.ContainsFunc(options, func(opt string) bool {
@@ -485,4 +488,11 @@ func detectMSVCGenerator() (string, error) {
 	default:
 		return "", fmt.Errorf("unsupported visual studio version: %s", msvcDir)
 	}
+}
+
+func hasCMakeConfigurationTypes(values []string) bool {
+	return slices.ContainsFunc(values, func(value string) bool {
+		key, _, _ := strings.Cut(strings.TrimSpace(value), "=")
+		return strings.TrimPrefix(key, "-D") == "CMAKE_CONFIGURATION_TYPES"
+	})
 }

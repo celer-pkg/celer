@@ -52,6 +52,25 @@
 | `${CXXFILT}` | `toolchain.cxxfilt` | 符号反修饰 |
 | `${FC}` | `toolchain.fc` | Fortran 编译器 |
 
+## Windows SDK 变量
+
+仅在 Windows 主机上检测到 Windows SDK 后注入。路径统一使用 `/`，可直接用于 CMake cache 变量；例如在 `CMAKE_FIND_ROOT_PATH_MODE_*` 为 `ONLY` 时传入 DirectInput 路径：
+
+| 变量 | 来源 | 说明 |
+| --- | --- | --- |
+| `${WINDOWS_SDK_DIR}` | Windows Kit | Windows SDK 根目录 |
+| `${WINDOWS_SDK_VERSION}` | Windows Kit | SDK 版本，如 `10.0.26100.0` |
+| `${WINDOWS_SDK_INCLUDE_DIR}` | Windows Kit | `<sdk>/Include/<version>/um`，DirectInput、DSOUND、XInput 等头文件目录 |
+| `${WINDOWS_SDK_SHARED_INCLUDE_DIR}` | Windows Kit | `<sdk>/Include/<version>/shared`，例如 `d3d9.h` |
+| `${WINDOWS_SDK_LIB_DIR}` | Windows Kit | `<sdk>/Lib/<version>/um/<arch>`，架构为 `x64`、`arm64` 或 `x86` |
+
+```toml
+options_windows = [
+  "-DDINPUT_INCLUDE_DIR=${WINDOWS_SDK_INCLUDE_DIR}",
+  "-DDINPUT_LIBRARY=${WINDOWS_SDK_LIB_DIR}/dinput8.lib",
+]
+```
+
 ## 可选全局变量
 
 | 变量 | 来源 | 说明 |
