@@ -152,7 +152,10 @@ func (b *BuildConfig) setupEnvs() {
 		aclocalDir := filepath.Join(devTargetDir, "share", "aclocal")
 		if fileio.PathExists(aclocalDir) {
 			aclocalDirs := env.JoinPaths("ACLOCAL_PATH", aclocalDir)
-			b.envBackup.setenv("ACLOCAL_PATH", aclocalDirs)
+			b.envBackup.setenv("ACLOCAL_PATH", fileio.ToCygpath(aclocalDirs))
+			// bash -lc sources MSYS2's /etc/profile, which overwrites ACLOCAL_PATH.
+			// Pass the include directory through ACLOCAL instead; autoreconf honors it.
+			b.envBackup.setenv("ACLOCAL", "aclocal -I"+fileio.ToCygpath(aclocalDir))
 		}
 
 		// Set AUTOCONF for automake's macro tracing.
