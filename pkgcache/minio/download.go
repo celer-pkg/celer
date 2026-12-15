@@ -106,6 +106,12 @@ func (d DownloadConfig) Restore(fileName, sha256 string) (bool, error) {
 	// Remote sha256: read from minio's metadata.
 	remoteSha256 := d.metaSha256(remoteInfo)
 
+	// The artifact behind a URL can be replaced under the same name,
+	// so an older entry is a miss, not a hit.
+	if remoteSha256 != "" && remoteSha256 != sha256 {
+		return false, nil
+	}
+
 	// Download the cached file into a task-owned tmp dir with progress.
 	localTmpDir, err := dirs.NewTmpFilesDir()
 	if err != nil {
@@ -116,6 +122,16 @@ func (d DownloadConfig) Restore(fileName, sha256 string) (bool, error) {
 	tmpDownloaded, err := d.downloadFile(localTmpDir, objectName, fileName)
 	if err != nil {
 		return false, err
+	}
+
+	// Verify the restored content is what was requested: a mismatch means the
+	// cached object is either corrupted or from an older build — treat it as a
+	// miss and let the caller re-download from source.
+	if got, err := fileio.SHA256Sum(tmpDownloaded); err != nil {
+		return false, err
+	} else if got != sha256 {
+		logger.PrintWarning("sha-256 mismatch for '%s':\n    expected: %s\n    received: %s", fileName, sha256, got)
+		return false, nil
 	}
 
 	// Verify transfer integrity against the hosted metadata sha256 (not the

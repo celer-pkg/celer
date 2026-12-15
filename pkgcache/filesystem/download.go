@@ -9,6 +9,7 @@ import (
 	"github.com/celer-pkg/celer/internal/dirs"
 	"github.com/celer-pkg/celer/internal/errors"
 	"github.com/celer-pkg/celer/internal/fileio"
+	"github.com/celer-pkg/celer/internal/logger"
 	"github.com/celer-pkg/celer/pkgcache"
 )
 
@@ -92,6 +93,15 @@ func (d DownloadConfig) Restore(fileName, sha256 string) (bool, error) {
 
 	remoteFilePath := filepath.Join(d.cacheDirNode, fileName)
 	if !fileio.PathExists(remoteFilePath) {
+		return false, nil
+	}
+
+	// The artifact behind a URL can be replaced under the same name,
+	// so an older entry is a miss, not a hit.
+	if cachedSha256, err := fileio.SHA256Sum(remoteFilePath); err != nil {
+		return false, err
+	} else if cachedSha256 != sha256 {
+		logger.PrintWarning("sha-256 mismatch for '%s':\n    expected: %s\n    received: %s", fileName, sha256, cachedSha256)
 		return false, nil
 	}
 
