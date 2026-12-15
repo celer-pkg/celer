@@ -52,6 +52,25 @@ These are injected after platform loading.
 | `${CXXFILT}` | `toolchain.cxxfilt` | Demangler |
 | `${FC}` | `toolchain.fc` | Fortran compiler |
 
+## Windows SDK Variables
+
+These variables are injected only on Windows hosts after a Windows SDK is detected. Paths use `/` and can be passed directly as CMake cache variables; for example when `CMAKE_FIND_ROOT_PATH_MODE_*` is `ONLY`:
+
+| Variable | Source | Notes |
+| --- | --- | --- |
+| `${WINDOWS_SDK_DIR}` | Windows Kit | Windows SDK root directory |
+| `${WINDOWS_SDK_VERSION}` | Windows Kit | SDK version, e.g. `10.0.26100.0` |
+| `${WINDOWS_SDK_INCLUDE_DIR}` | Windows Kit | `<sdk>/Include/<version>/um`; headers for DirectInput, DSOUND, XInput, etc. |
+| `${WINDOWS_SDK_SHARED_INCLUDE_DIR}` | Windows Kit | `<sdk>/Include/<version>/shared`, e.g. `d3d9.h` |
+| `${WINDOWS_SDK_LIB_DIR}` | Windows Kit | `<sdk>/Lib/<version>/um/<arch>`; `<arch>` is `x64`, `arm64`, or `x86` |
+
+```toml
+options_windows = [
+  "-DDINPUT_INCLUDE_DIR=${WINDOWS_SDK_INCLUDE_DIR}",
+  "-DDINPUT_LIBRARY=${WINDOWS_SDK_LIB_DIR}/dinput8.lib",
+]
+```
+
 ## Optional Global Variables
 
 | Variable | Source | Notes |
