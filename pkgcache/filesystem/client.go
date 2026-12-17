@@ -12,7 +12,7 @@ import (
 	"github.com/celer-pkg/celer/pkgcache"
 )
 
-// ClientCache stores the celer client binary of a version on a shared directory, so a node runs
+// ClientCache stores the celer client of a version on a shared directory, so a node runs
 // the one that exported its schedule instead of whatever its PATH has.
 type ClientCache struct {
 	FileSystem
@@ -69,7 +69,7 @@ func (c ClientCache) Store() error {
 		return fmt.Errorf("failed to create '%s' -> %w", c.cacheDirNode, err)
 	}
 	if err := fileio.CopyFile(executable, destPath); err != nil {
-		return fmt.Errorf("failed to store client binary '%s' -> %w", destPath, err)
+		return fmt.Errorf("failed to store client '%s' -> %w", destPath, err)
 	}
 
 	return os.Chmod(destPath, os.ModePerm)
@@ -77,12 +77,12 @@ func (c ClientCache) Store() error {
 
 func (c ClientCache) Restore(version string) (string, error) {
 	if c.ctx.Offline() {
-		return "", fmt.Errorf("can not restore client binary because offline is 'ON'")
+		return "", fmt.Errorf("can not restore client because offline is 'ON'")
 	}
 
 	version = strings.TrimSpace(version)
 	if version == "" {
-		return "", fmt.Errorf("no client binary version provided to restore")
+		return "", fmt.Errorf("no client version provided to restore")
 	}
 
 	// The requested version, never the running one: this runs precisely because the
@@ -90,7 +90,7 @@ func (c ClientCache) Restore(version string) (string, error) {
 	binaryName := pkgcache.ClientName(version)
 	srcPath := filepath.Join(c.cacheDirNode, binaryName)
 	if !fileio.PathExists(srcPath) {
-		return "", fmt.Errorf("no client binary found with version '%s' in '%s'", version, c.cacheDirNode)
+		return "", fmt.Errorf("no client found with version '%s' in '%s'", version, c.cacheDirNode)
 	}
 
 	// Copy into a task-owned tmp dir and run it from there.
@@ -102,7 +102,7 @@ func (c ClientCache) Restore(version string) (string, error) {
 	destPath := filepath.Join(tmpDir, binaryName)
 	if err := fileio.CopyFile(srcPath, destPath); err != nil {
 		os.RemoveAll(tmpDir)
-		return "", fmt.Errorf("failed to restore client binary '%s' -> %w", destPath, err)
+		return "", fmt.Errorf("failed to restore client '%s' -> %w", destPath, err)
 	}
 	if err := os.Chmod(destPath, 0o755); err != nil {
 		os.RemoveAll(tmpDir)
@@ -147,12 +147,12 @@ func (c ClientCache) List() ([]string, error) {
 func (c ClientCache) Fetch(version, destPath string) error {
 	version = strings.TrimSpace(version)
 	if version == "" {
-		return fmt.Errorf("no client binary version provided to fetch")
+		return fmt.Errorf("no client version provided to fetch")
 	}
 
 	srcPath := filepath.Join(c.cacheDirNode, pkgcache.ClientName(version))
 	if !fileio.PathExists(srcPath) {
-		return fmt.Errorf("no client binary found with version '%s' in '%s'", version, c.cacheDirNode)
+		return fmt.Errorf("no client found with version '%s' in '%s'", version, c.cacheDirNode)
 	}
 
 	// Copy next to the destination, then rename into place, so a partial copy never
@@ -163,11 +163,11 @@ func (c ClientCache) Fetch(version, destPath string) error {
 	tmpPath := destPath + ".tmp"
 	os.Remove(tmpPath)
 	if err := fileio.CopyFile(srcPath, tmpPath); err != nil {
-		return fmt.Errorf("failed to fetch client binary '%s' -> %w", version, err)
+		return fmt.Errorf("failed to fetch client '%s' -> %w", version, err)
 	}
 	if err := fileio.MoveFile(tmpPath, destPath); err != nil {
 		os.Remove(tmpPath)
-		return fmt.Errorf("failed to place client binary at '%s' -> %w", destPath, err)
+		return fmt.Errorf("failed to place client at '%s' -> %w", destPath, err)
 	}
 
 	return os.Chmod(destPath, 0o755)

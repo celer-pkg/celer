@@ -5,12 +5,12 @@ import groovy.transform.Field
 // dependencies are done.
 
 // Directory of the celer version CELER_VERSION downloaded; empty means the installed celer.
-@Field String celerBinDir = ''
+@Field String clientDir = ''
 
 // Run command on either a POSIX or a Windows agent (sh vs bat). 
 // Once this build pinned a celer version it wins over both $HOME/.local/bin and PATH.
 def run(String cmd) {
-    def prefix = celerBinDir ? celerBinDir + (isUnix() ? ':' : ';') : ''
+    def prefix = clientDir ? clientDir + (isUnix() ? ':' : ';') : ''
     if (isUnix()) {
         sh "export PATH=\"${prefix}$HOME/.local/bin:\$PATH\"; ${cmd}"
     } else if (prefix) {
@@ -96,9 +96,13 @@ def configurePkgCache() {
         "--pkgcache-minio-secret-key=${env.CELER_PKGCACHE_MINIO_SECRET_KEY}${extra}"
 }
 
-// CELER_PLATFORM / CELER_PROJECT choices: the conf repo's platforms/<name>.toml and
-// projects/<name>.toml, as the previous build left them in the workspace.
+// CELER_PLATFORM / CELER_PROJECT choices from the conf repo.
 def confChoices(String kind) {
+    if (kind == 'projects') {
+        return findFiles(glob: 'conf/projects/*/project.toml')
+            .collect { it.path.replace('\\', '/').split('/')[-2] }
+            .sort()
+    }
     return findFiles(glob: "conf/${kind}/*.toml")
         .collect { it.name.replaceAll(/\.toml$/, '') }
         .sort()
@@ -206,7 +210,7 @@ try {
 
     def refLine = lines.find { it.startsWith('ref: ') }
     def defBranch = refLine ? refLine.split()[1].replace('refs/heads/', '') : ''
-    def heads = lines.findAll { it.contains('refs/heads/') }.collect { it.split('refs/heads/')[1].trim() }
+    def heads = lines.findAll { it.contains('refs/heads/') && !it.startsWith('ref: ') }.collect { it.split('refs/heads/')[1].trim() }
 
     if (!heads) {
         return ['ERROR: no branch read from ' + url + ' -> ' + lines.take(3).join(' | ')]
@@ -218,30 +222,53 @@ try {
 """
 }
 
-pipeline {
-    agent { label 'celer-master' }
+// Private sources over ssh: bind the Jenkins key for this build, pin bitbucket's host key and
+// wire it through ~/.ssh/config, so a fresh agent/container needs no host-side ssh setup and
+// no GIT_SSH_COMMAND environment variable.
+def ensureGitSSH() {
+    if (!isUnix()) {
+        return
+    }
+    withCredentials([sshUserPrivateKey(credentialsId: 'git-ssh-key', keyFileVariable: 'GIT_SSH_KEY')]) {
+        sh '''
+            mkdir -p ~/.ssh && chmod 700 ~/.ssh
+            cp -f "$GIT_SSH_KEY" ~/.ssh/celer_ci_key && chmod 600 ~/.ssh/celer_ci_key
+            cat > ~/.ssh/config <<'EOF'
+Host bitbucket.imotion.ai
+    IdentityFile ~/.ssh/celer_ci_key
+    IdentitiesOnly yes
+    StrictHostKeyChecking yes
+EOF
+            chmod 600 ~/.ssh/config
+            # echo "[HERE SHOULD BE YOUR SHA-RSA DATA]" > ~/.ssh/known_hosts # ======= please note here ======= #
+            chmod 600 ~/.ssh/known_hosts
+        '''
+    }
+}
 
-    // agent {
-    //     docker {
-    //         label 'celer-master'
-    //         image 'xxxx/celer-ci/ubuntu:22.04'
-    //         alwaysPull true
-    //         args '--dns 8.8.8.8 ' + 
-    //             '-v /mnt/data/workspace/workspace:/workspace/buildtrees ' +
-    //             '-v /etc/localtime:/etc/localtime:ro ' +
-    //             '-e HOME=/root ' +
-    //             '-e CELER_PKGCACHE_MINIO_HOST ' +
-    //             '-e CELER_PKGCACHE_MINIO_ACCESS_KEY ' +
-    //             '-e CELER_PKGCACHE_MINIO_SECRET_KEY ' +
-    //             '-e CELER_PKGCACHE_FS_DIR ' +
-    //             '-e CELER_PKGCACHE_READONLY'
-    //     }
-    // }
+pipeline {
+    agent {
+        label "celer-master" // Case without docker.
+        // docker {
+        //     label 'celer-master'
+        //     image 'xxxx/celer-jenkins/ubuntu:22.04'
+        //     alwaysPull true
+        //     args '--dns 8.8.8.8 ' + 
+        //         '-v /mnt/data/jenkins_workspace/workspace:/workspace/buildtrees ' +
+        //         '-v /etc/localtime:/etc/localtime:ro ' +
+        //         '-e HOME=/root ' +
+        //         '-e CELER_PKGCACHE_MINIO_HOST ' +
+        //         '-e CELER_PKGCACHE_MINIO_ACCESS_KEY ' +
+        //         '-e CELER_PKGCACHE_MINIO_SECRET_KEY ' +
+        //         '-e CELER_PKGCACHE_FS_DIR ' +
+        //         '-e CELER_PKGCACHE_READONLY'
+        // }
+    }
 
     environment {
         FORCE_COLOR = '1' // Force Jenkins plugin AnsiColor to render color.
     }
-    
+
     options {
         timeout(time: 4, unit: 'HOURS')
         buildDiscarder(logRotator(numToKeepStr: '100', daysToKeepStr: '90', artifactNumToKeepStr: '30'))
@@ -249,17 +276,18 @@ pipeline {
     }
 
     stages {
-        stage('upgrade celer') {
+        stage('Setup') {
             steps {
                 script {
+                    ensureGitSSH()
                     run 'celer upgrade'
                 }
             }
         }
-        
+
         // Active Choices cannot be declared in `parameters {}`, so register all of them
         // here; they show up from the next build on.
-        stage('register parameters') {
+        stage('Register parameters') {
             steps {
                 script {
                     def confUrl = params.CELER_CONF_URL ?: 'https://github.com/celer-pkg/celer-conf.git'
@@ -311,7 +339,7 @@ pipeline {
             }
         }
 
-        stage('export the schedule dag') {
+        stage('Export the schedule dag') {
             steps {
                 script {
                     // Validate the required parameters up front.
@@ -367,7 +395,7 @@ pipeline {
             }
         }
 
-        stage('distribute the schedule') {
+        stage('Distribute the schedule') {
             steps {
                 script {
                     // The key is omitted when pkgcache already has every node, and an empty
@@ -418,7 +446,7 @@ pipeline {
             }
         }
 
-        stage('apply the schedule dag') {
+        stage('Apply the schedule dag') {
             steps {
                 script {
                     // Collects the artifacts of all nodes (deploy), or installs the requested ports from them (install). 
@@ -432,7 +460,7 @@ pipeline {
             }
         }
 
-        stage('pack the artifact') {
+        stage('Pack the artifact') {
             when { expression { params.CELER_PACK } }
             steps {
                 script {

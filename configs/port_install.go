@@ -217,6 +217,14 @@ func (p *Port) Install(options InstallOptions) (fromWhere string, retErr error) 
 		return "", nil
 
 	case PreferPkgCache:
+		// Prebuilt packages are restored from their url/archive instead
+		// of restore from pkgcache.
+		if p.MatchedConfig.BuildSystem == "prebuilt" {
+			if err := p.installFromSource(options); err != nil {
+				return "", err
+			}
+			return "prebuilt", nil
+		}
 		if forceClear || p.shouldSkipArtifactPkgCache() {
 			return "", nil
 		}

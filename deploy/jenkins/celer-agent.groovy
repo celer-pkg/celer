@@ -34,25 +34,48 @@ def cleanWorkspace() {
     }
 }
 
+// Private sources over ssh: bind the Jenkins key for this build, pin bitbucket's host key and
+// wire it through ~/.ssh/config, so a fresh agent/container needs no host-side ssh setup and
+// no GIT_SSH_COMMAND environment variable.
+def ensureGitSSH() {
+    if (!isUnix()) {
+        return
+    }
+    withCredentials([sshUserPrivateKey(credentialsId: 'git-ssh-key', keyFileVariable: 'GIT_SSH_KEY')]) {
+        sh '''
+            mkdir -p ~/.ssh && chmod 700 ~/.ssh
+            cp -f "$GIT_SSH_KEY" ~/.ssh/celer_ci_key && chmod 600 ~/.ssh/celer_ci_key
+            cat > ~/.ssh/config <<'EOF'
+Host bitbucket.imotion.ai
+    IdentityFile ~/.ssh/celer_ci_key
+    IdentitiesOnly yes
+    StrictHostKeyChecking yes
+EOF
+            chmod 600 ~/.ssh/config
+            # echo "[HERE SHOULD BE YOUR SHA-RSA DATA]" > ~/.ssh/known_hosts # ======= please note here ======= #
+            chmod 600 ~/.ssh/known_hosts
+        '''
+    }
+}
+
 pipeline {
-    agent { label "celer-agent" }
-
-    // agent {
-    //     docker {
-    //         label 'celer-agent'
-    //         image 'xxxx/celer-ci/ubuntu:22.04'
-    //         args '--dns 8.8.8.8 ' + 
-    //             '-v /mnt/data/jenkins_workspace/workspace/:/workspace/buildtrees ' +
-    //             '-v /etc/localtime:/etc/localtime:ro ' +
-    //             '-e HOME=/root ' +
-    //             '-e CELER_PKGCACHE_MINIO_HOST ' +
-    //             '-e CELER_PKGCACHE_MINIO_ACCESS_KEY ' +
-    //             '-e CELER_PKGCACHE_MINIO_SECRET_KEY ' +
-    //             '-e CELER_PKGCACHE_FS_DIR ' +
-    //             '-e CELER_PKGCACHE_READONLY'
-    //     }
-    // }
-
+    agent {
+        label "celer-agent" // Case without docker.
+        // docker {
+        //     label 'celer-agent'
+        //     image 'xxxx/celer-ci/ubuntu:22.04'
+        //     args '--dns 8.8.8.8 ' + 
+        //         '-v /mnt/data/jenkins_workspace/workspace/:/workspace/buildtrees ' +
+        //         '-v /etc/localtime:/etc/localtime:ro ' +
+        //         '-e HOME=/root ' +
+        //         '-e CELER_PKGCACHE_MINIO_HOST ' +
+        //         '-e CELER_PKGCACHE_MINIO_ACCESS_KEY ' +
+        //         '-e CELER_PKGCACHE_MINIO_SECRET_KEY ' +
+        //         '-e CELER_PKGCACHE_FS_DIR ' +
+        //         '-e CELER_PKGCACHE_READONLY'
+        // }
+    }
+	
     environment {
         FORCE_COLOR = '1' // Force Jenkins plugin AnsiColor to render color.
     }
@@ -71,7 +94,16 @@ pipeline {
     }
 
     stages {
-        stage('install') {
+        stage('Setup') {
+            steps {
+                script {
+                    ensureGitSSH()
+                    run 'celer upgrade'
+                }
+            }
+        }
+
+        stage('Install') {
             steps {
                 script {
                     currentBuild.description = 
@@ -91,7 +123,7 @@ pipeline {
                         filter: 'dag.json',
                     )
 
-                    run "celer init --url=https://github.com/celer-pkg/celer-conf.git"
+                    run "celer init --url=https://github.com/celer-pkg/celer-conf.git --force"
                     run "celer clean --all"
                     run "celer install --apply-dag=dag.json --prefer=source --force --clean-source ${params.CELER_PORT}"
                 }

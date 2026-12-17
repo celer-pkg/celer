@@ -606,7 +606,7 @@ func (c *Celer) clonePorts() error {
 
 		portsRepoUrl := c.PortsRepoUrl()
 		if err := fileio.CheckAccessible(portsRepoUrl); err != nil {
-			return fmt.Errorf("%s is not accessible, cloning ports is aborted", portsRepoUrl)
+			return fmt.Errorf("%s is not accessible, cloning ports is aborted -> %w", portsRepoUrl, err)
 		}
 
 		// Make sure git available.
