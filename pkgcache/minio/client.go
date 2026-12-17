@@ -77,9 +77,9 @@ func (c ClientCache) Store() error {
 	binaryName := pkgcache.ClientName(c.version)
 	objectName := path.Join(c.cacheDirNode, binaryName)
 
-	// Seeking client binary with its name is enough.
+	// Seeking client with its name is enough.
 	if info, err := c.GetFileInfo(objectName); err != nil {
-		return fmt.Errorf("failed to check cached client binary '%s' -> %w", objectName, err)
+		return fmt.Errorf("failed to check cached client '%s' -> %w", objectName, err)
 	} else if info != nil {
 		return nil
 	}
@@ -91,12 +91,12 @@ func (c ClientCache) Store() error {
 func (c ClientCache) Restore(version string) (string, error) {
 	// skip when offline.
 	if c.ctx.Offline() {
-		return "", fmt.Errorf("can not restore client binary because offline is 'ON'")
+		return "", fmt.Errorf("can not restore client because offline is 'ON'")
 	}
 
 	version = strings.TrimSpace(version)
 	if version == "" {
-		return "", fmt.Errorf("no client binary version provided to restore")
+		return "", fmt.Errorf("no client version provided to restore")
 	}
 
 	// The requested version, never b.version: this runs precisely because the running
@@ -110,7 +110,7 @@ func (c ClientCache) Restore(version string) (string, error) {
 
 	// No cache found, then download from source.
 	if remoteInfo == nil {
-		return "", fmt.Errorf("no client binary found with version '%s' in minio", version)
+		return "", fmt.Errorf("no client found with object name '%s' in minio", objectName)
 	}
 
 	// Download into a task-owned tmp dir and run it from there.
@@ -161,7 +161,7 @@ func (c ClientCache) List() ([]string, error) {
 func (c ClientCache) Fetch(version, destPath string) error {
 	version = strings.TrimSpace(version)
 	if version == "" {
-		return fmt.Errorf("no client binary version provided to fetch")
+		return fmt.Errorf("no client version provided to fetch")
 	}
 
 	binaryName := pkgcache.ClientName(version)
@@ -171,7 +171,7 @@ func (c ClientCache) Fetch(version, destPath string) error {
 		return err
 	}
 	if remoteInfo == nil {
-		return fmt.Errorf("no client binary found with version '%s' in minio", version)
+		return fmt.Errorf("no client found with version '%s' in minio", version)
 	}
 
 	destDir := filepath.Dir(destPath)
@@ -185,7 +185,7 @@ func (c ClientCache) Fetch(version, destPath string) error {
 	}
 	if err := fileio.MoveFile(tmpDownloaded, destPath); err != nil {
 		os.Remove(tmpDownloaded)
-		return fmt.Errorf("failed to place client binary at '%s' -> %w", destPath, err)
+		return fmt.Errorf("failed to place client at '%s' -> %w", destPath, err)
 	}
 
 	return os.Chmod(destPath, 0o755)
