@@ -164,23 +164,46 @@ func (p Project) GetPythonConfig() context.PythonConfig {
 
 func (p Project) deploy(force, dryRun bool) error {
 	options := InstallOptions{
-		Force:     force,
-		Recursive: true,
-		DryRun:    dryRun,
+		Force:           force,
+		Recursive:       true,
+		SourcesPrepared: true,
 	}
+
+	// Fresh bookkeeping for this deploy run.
+	visitedPorts = map[string]bool{}
+	clonedPorts = map[string]bool{}
+	deployedPorts = map[string]bool{}
 
 	// Collect a single deploy-wide report that includes all project ports.
 	deployReport := newInstallReport(p.GetName())
 
+	// Step1: prepare everything a build needs, same as dry-run:
+	//  - Fetch/restore all sources and check build tools.
+	//  - Warm the meta cache before any compilation starts.
+	ports := make([]*Port, 0, len(p.Ports))
 	for _, nameVersion := range p.Ports {
-		var port Port
+		port := &Port{}
 		if err := port.Init(p.ctx, nameVersion); err != nil {
 			return fmt.Errorf("failed to init %s -> %w", nameVersion, err)
 		}
+		ports = append(ports, port)
+	}
+	if err := preparePorts(ports); err != nil {
+		return err
+	}
 
-		port.installReport = deployReport
-		if _, err := port.Install(options); err != nil {
-			return fmt.Errorf("failed to install %s -> %w", nameVersion, err)
+	// Step2: setup build platform.
+	if err := p.ctx.Platform().Setup(); err != nil {
+		return fmt.Errorf("failed to set up platform -> %w", err)
+	}
+
+	// Step3: install/compile all ports when it's not a dryrun.
+	if !dryRun {
+		for _, port := range ports {
+			port.installReport = deployReport
+			if _, err := port.Install(options); err != nil {
+				return fmt.Errorf("failed to install %s -> %w", port.NameVersion(), err)
+			}
 		}
 	}
 

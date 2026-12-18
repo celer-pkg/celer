@@ -17,11 +17,12 @@
 | `platform` / `project` / `build_type` | Adopted by `--apply-dag` and written to `celer.toml`: every machine builds the schedule's workspace, not its own. |
 | `celer_version` | The celer that exported the file. `--apply-dag` re-executes the schedule with that binary, restored from pkgcache. |
 | `conf_ref` / `ports_ref` | The local `HEAD` commits the master hashed. `--apply-dag` resets both repos to them, because the configs are part of the build hash. |
-| `target_nodes[]` | One job per entry, parameter `CELER_PORT`. |
-| `target_nodes[].dependencies` | Job edges; a dependency listed in `cached` is already in pkgcache and needs no edge. |
+| `target_nodes[]` | One job per entry, parameter `CELER_PORT`. Only nodes an agent has to compile. |
+| `target_nodes[].dependencies` | Job edges; a dependency listed in `cached` or `no_build_nodes` needs no edge. |
+| `no_build_nodes[]` | Never a job: `nobuild` and `prebuilt` nodes need no compilation; `--apply-dag` installs them directly. |
 | `local_nodes[]` | Never a job: built locally, pinned for reproducibility. |
-| `cached[]` | Not scheduled: restored by the jobs that need them, collected by `--apply-dag`. |
-| *(no `target_nodes`)* | Nothing to build; `--apply-dag` still collects `cached[]`. |
+| `cached[]` | Not scheduled: entries carry `name_version`, `build_hash` and `checksum`; restored by the jobs that need them and collected by `--apply-dag`. |
+| *(no `target_nodes`)* | Nothing to build; `--apply-dag` still collects `cached[]` and installs `no_build_nodes[]`. |
 
 ## The master job
 
@@ -36,7 +37,7 @@ flowchart LR
   build the same node.
 - `Fail-Fast`: the first failure or the `timeout` stops the rest; running nodes are aborted when `celer-agent` grants Job/Cancel.
 - Each node copies exactly its master build's `dag.json`, so a newer schedule cannot leak in.
-- `--apply-dag` collects `target_nodes[]` and `cached[]` from pkgcache only: in `install` mode the apply stage passes `--prefer=pkgcache`, so a node that never reached the cache fails the stage instead of being rebuilt on the master. `local_nodes[]` are built locally; add `--snapshot=<dir>` or `--strip` as needed.
+- `--apply-dag` collects `target_nodes[]` and `cached[]` from pkgcache only: in `install` mode the apply stage passes `--prefer=pkgcache`, so a node that never reached the cache fails the stage instead of being rebuilt on the master. `no_build_nodes[]` need no build artifact (`prebuilt` is downloaded from its URL, `nobuild` is a no-op). `local_nodes[]` are built locally; add `--snapshot=<dir>` or `--strip` as needed.
 
 ## The node job
 

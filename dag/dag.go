@@ -1,6 +1,7 @@
 package dag
 
 import (
+	"encoding/json"
 	"fmt"
 	"path/filepath"
 
@@ -10,12 +11,37 @@ import (
 	"github.com/celer-pkg/celer/internal/logger"
 )
 
-// node is one scheduled node of a distributed build.
+// node is one node of a distributed build.
 type node struct {
 	NameVersion  string   `json:"name_version"`
 	BuildHash    string   `json:"build_hash"`
 	Checksum     string   `json:"checksum"`
 	Dependencies []string `json:"dependencies"`
+	buildSystem  string   `json:"-"`
+}
+
+func (n node) buildRequired() bool {
+	return n.buildSystem != "nobuild" && n.buildSystem != "prebuilt"
+}
+
+// cachedNode is a node the schedule does not build because its artifact is
+// already in pkgcache. Schedules record its build hash and source revision so
+// --apply-dag can validate and pin it. Older schedules stored only the
+// name@version string.
+type cachedNode struct {
+	NameVersion string `json:"name_version"`
+	BuildHash   string `json:"build_hash"`
+	Checksum    string `json:"checksum"`
+}
+
+func (c *cachedNode) UnmarshalJSON(data []byte) error {
+	var nameVersion string
+	if err := json.Unmarshal(data, &nameVersion); err == nil {
+		c.NameVersion = nameVersion
+		return nil
+	}
+	type plain cachedNode
+	return json.Unmarshal(data, (*plain)(c))
 }
 
 // localNode is a dev/host dependency of the graph. It is not scheduled (every
@@ -42,19 +68,28 @@ type Dag struct {
 	// TargetNodes are the packages an agent has to build.
 	TargetNodes []node `json:"target_nodes,omitempty"`
 
+	// NoBuildNodes are the nodes that need no compilation (nobuild or prebuilt).
+	NoBuildNodes []node `json:"no_build_nodes,omitempty"`
+
 	// LocalNodes are the dev/host dependencies each agent builds for itself.
 	LocalNodes []localNode `json:"local_nodes,omitempty"`
 
-	// Cached are the nodes whose artifact is already in pkgcache.
-	Cached []string `json:"cached,omitempty"`
+	// CachedNodes are the nodes whose artifact is already in pkgcache.
+	CachedNodes []cachedNode `json:"cached,omitempty"`
 }
 
 func (d Dag) ApplyNodes() []string {
-	nodes := make([]string, 0, len(d.TargetNodes)+len(d.Cached))
+	nodes := make([]string, 0, len(d.TargetNodes)+len(d.CachedNodes)+len(d.NoBuildNodes))
 	for _, node := range d.TargetNodes {
 		nodes = append(nodes, node.NameVersion)
 	}
-	return append(nodes, d.Cached...)
+	for _, node := range d.CachedNodes {
+		nodes = append(nodes, node.NameVersion)
+	}
+	for _, node := range d.NoBuildNodes {
+		nodes = append(nodes, node.NameVersion)
+	}
+	return nodes
 }
 
 func (d Dag) PinRepo(repoName, repoDir, repoRef string) error {
@@ -95,10 +130,21 @@ func (d Dag) PinRepo(repoName, repoDir, repoRef string) error {
 }
 
 // PinSources returns the source revision every port of the schedule is pinned to: the
-// scheduled nodes, plus the dev/host dependencies each agent builds locally.
+// scheduled and cached nodes, the nodes that need no build, plus the dev/host
+// dependencies each agent builds locally.
 func (d Dag) PinSources() map[string]string {
-	pins := make(map[string]string, len(d.TargetNodes)+len(d.LocalNodes))
+	pins := make(map[string]string, len(d.TargetNodes)+len(d.CachedNodes)+len(d.NoBuildNodes)+len(d.LocalNodes))
 	for _, node := range d.TargetNodes {
+		if node.Checksum != "" {
+			pins[node.NameVersion] = node.Checksum
+		}
+	}
+	for _, node := range d.CachedNodes {
+		if node.Checksum != "" {
+			pins[node.NameVersion] = node.Checksum
+		}
+	}
+	for _, node := range d.NoBuildNodes {
 		if node.Checksum != "" {
 			pins[node.NameVersion] = node.Checksum
 		}
@@ -111,20 +157,30 @@ func (d Dag) PinSources() map[string]string {
 	return pins
 }
 
-// DagHashs returns the build hash expected for every scheduled node.
+// DagHashs returns the build hash expected for every node that records one.
 func (d Dag) DagHashs() map[string]string {
-	hashes := make(map[string]string, len(d.TargetNodes))
+	hashes := make(map[string]string, len(d.TargetNodes)+len(d.CachedNodes)+len(d.NoBuildNodes))
 	for _, node := range d.TargetNodes {
 		hashes[node.NameVersion] = node.BuildHash
+	}
+	for _, node := range d.CachedNodes {
+		if node.BuildHash != "" {
+			hashes[node.NameVersion] = node.BuildHash
+		}
+	}
+	for _, node := range d.NoBuildNodes {
+		if node.BuildHash != "" {
+			hashes[node.NameVersion] = node.BuildHash
+		}
 	}
 	return hashes
 }
 
 // DagCached returns the nodes the schedule reports as already present in pkgcache.
 func (d Dag) DagCached() map[string]bool {
-	cached := make(map[string]bool, len(d.Cached))
-	for _, nameVersion := range d.Cached {
-		cached[nameVersion] = true
+	cached := make(map[string]bool, len(d.CachedNodes))
+	for _, node := range d.CachedNodes {
+		cached[node.NameVersion] = true
 	}
 	return cached
 }

@@ -39,18 +39,6 @@ func ParseInstallPrefer(name string) (InstallPrefer, error) {
 
 // Install install a port and tell me where it was installed from.
 func (p *Port) Install(options InstallOptions) (fromWhere string, retErr error) {
-	// Dry-run only fetches what a source build needs, then stops before compiling.
-	if options.DryRun {
-		if p.Parent == "" {
-			visitedPorts = map[string]bool{}
-			clonedPorts = map[string]bool{}
-		}
-		if err := p.prepareForOffline(); err != nil {
-			return "", err
-		}
-		return "", nil
-	}
-
 	// Top-level install owns one staging dir for the whole dependency tree.
 	// Nested installs reuse options.StagingDir so deps aggregate in one place.
 	if p.Parent == "" {
@@ -177,12 +165,18 @@ func (p *Port) Install(options InstallOptions) (fromWhere string, retErr error) 
 		}
 	}
 
-	// Fresh bookkeeping for this install; the repos are cloned by installFromSource() only
-	// when there is something to build, so a restore from package, pkgcache or devcache
-	// never pays for the sources.
+	// Fresh bookkeeping for this install. Paths that can build from source prepare
+	// all sources, tools and metadata up front, before any compilation starts.
 	if p.Parent == "" {
 		visitedPorts = map[string]bool{}
 		clonedPorts = map[string]bool{}
+	}
+
+	if p.Parent == "" && !options.SourcesPrepared && p.mayBuildFromSource(options.Prefer) {
+		if err := preparePorts([]*Port{p}); err != nil {
+			return "", err
+		}
+		options.SourcesPrepared = true
 	}
 
 	// Install from source for non-buildconfig case and prebuild case.
@@ -352,7 +346,7 @@ func (p *Port) pkgCacheStoreSkipReason() (string, error) {
 	return "", nil
 }
 
-func (p Port) Clone(allSources bool) error {
+func (p Port) Clone() error {
 	// Skip if this port was already cloned in the current cloneAllRepos run.
 	key := p.visitedKey()
 	if clonedPorts[key] {
@@ -372,7 +366,7 @@ func (p Port) Clone(allSources bool) error {
 		// A dev/host dependency is built by every agent for itself: its artifact
 		// goes to the local devcache, never to the shared artifact pkgcache, so a
 		// pinned checksum cannot spare it the source.
-		if err := port.Clone(allSources); err != nil {
+		if err := port.Clone(); err != nil {
 			return err
 		}
 	}
@@ -387,16 +381,8 @@ func (p Port) Clone(allSources bool) error {
 			return err
 		}
 
-		// A port with a checksum outside the dev/host subtree is expected to be
-		// restored from the artifact pkgcache during install (no source build needed).
-		// A nobuild dependency produces no artifact to restore, so its source
-		// must always be cloned for the dependent to consume.
-		// AllSources forces the clone even for checksum ports, for offline delivery.
-		noBuild := port.MatchedConfig.BuildSystem == "nobuild"
-		if allSources || port.Package.Checksum == "" || p.DevDep || p.HostDep || noBuild {
-			if err := port.Clone(allSources); err != nil {
-				return err
-			}
+		if err := port.Clone(); err != nil {
+			return err
 		}
 	}
 
@@ -528,8 +514,13 @@ func (p *Port) installFromPackage(options InstallOptions) (bool, error) {
 			return false, fmt.Errorf("failed to remove outdated package -> %w", err)
 		}
 
-		// It builds next, so the sources must exist by now.
-		if err := p.prepareSources(false); err != nil {
+		// The sources may exist by now since deploy prepared them in advance.
+		if !options.SourcesPrepared {
+			if err := p.prepareSources(); err != nil {
+				return false, err
+			}
+		}
+		if err := p.ctx.Platform().Setup(); err != nil {
 			return false, err
 		}
 		if err := p.doInstallFromSource(); err != nil {
@@ -629,48 +620,18 @@ func (p *Port) installFromDevCache(options InstallOptions) (bool, error) {
 	return false, nil
 }
 
-// prepareSources clones the sources of this port and its dependencies, then checks the
-// tools and warms the meta cache for the whole tree.
-func (p *Port) prepareSources(cloneAll bool) error {
-	if err := p.Clone(cloneAll); err != nil {
-		return err
-	}
-
-	// Tools and the meta warm-up are whole-tree work: they belong to the port the user
-	// asked for, not to a dependency that happens to be built on the way.
-	if p.Parent != "" {
-		return nil
-	}
-	if err := p.checkAllTools(); err != nil {
-		return err
-	}
-	return p.preWarmMetaCache()
-}
-
-// prepareForOffline downloads everything a source build needs, without compiling:
-// all port sources (including checksum-pinned ones), build tools, the Python build
-// environment and the platform toolchain/rootfs. It backs `celer deploy --dryrun`.
-func (p *Port) prepareForOffline() error {
-	if err := p.prepareSources(true); err != nil {
-		return err
-	}
-	if err := p.ctx.Platform().Setup(); err != nil {
-		return err
-	}
-	return nil
-}
-
 func (p *Port) installFromSource(options InstallOptions) error {
-	// Only a source build needs the repos, so they are cloned here: the restore paths above
-	// never touch the sources.
-	if err := p.prepareSources(false); err != nil {
-		return err
+	// The sources may exist by now since deploy prepared them in advance.
+	if !options.SourcesPrepared {
+		if err := p.prepareSources(); err != nil {
+			return err
+		}
 	}
 
 	// Record the source state before applying patches or builds dependencies.
 	p.sourceModified = p.sourceRepoModified()
 
-	// Setup platform.
+	// Setup build platform.
 	if err := p.ctx.Platform().Setup(); err != nil {
 		return err
 	}
@@ -899,6 +860,25 @@ func (p *Port) doInstallFromSource() error {
 	}
 
 	return nil
+}
+
+// mayBuildFromSource reports whether the chosen install path can enter a source
+// build (directly or through an outdated package fallback).
+func (p *Port) mayBuildFromSource(prefer InstallPrefer) bool {
+	switch prefer {
+	case PreferSource, PreferPackage, "":
+		return true
+	case PreferPkgCache:
+		return p.MatchedConfig != nil && p.MatchedConfig.BuildSystem == "prebuilt"
+	default:
+		return false
+	}
+}
+
+// prepareSources prepares this port's dependency tree, used by fallback paths
+// when the top-level install did not prepare it in advance.
+func (p *Port) prepareSources() error {
+	return preparePorts([]*Port{p})
 }
 
 func (p *Port) tryStoreArtifact(metaData string) error {
@@ -1583,4 +1563,30 @@ func (p Port) cpythonVersion() string {
 		}
 	}
 	return ""
+}
+
+// preparePorts prepares every dependency tree rooted at ports before any
+// compilation starts: it clones/restores all sources, checks the build tools,
+// warms the meta cache.
+func preparePorts(ports []*Port) error {
+	for _, port := range ports {
+		if err := port.Clone(); err != nil {
+			return fmt.Errorf("failed to prepare source of %s -> %w", port.NameVersion(), err)
+		}
+	}
+
+	// Checks the build tools and warms the meta cache for the whole dependency tree.
+	for _, port := range ports {
+		if port.Parent != "" {
+			continue
+		}
+		if err := port.checkAllTools(); err != nil {
+			return err
+		}
+		if err := port.preWarmMetaCache(); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }

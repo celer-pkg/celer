@@ -62,22 +62,40 @@ func (p Port) BuildHash() (string, error) {
 	return p.meta2hash(metaData), nil
 }
 
-// ResolveSource returns the immutable source identity that the build hash binds this
-// port to: its own configured checksum when present, otherwise the commit of its
-// ref as advertised by the remote (annotated tags are peeled), which needs no clone.
+// ResolveSource returns the source identity used by the build hash:
+//
+//   - It returns the configured checksum if set.
+//   - Otherwise it resolves the configured ref to a commit hash. Third-party
+//     ports only resolve against the local repo; other ports ask the remote.
+//     Annotated tags are replaced by their real commit hash.
+//   - If the ref cannot be resolved locally yet, it materializes the source
+//     (restoring from pkgcache, or cloning/downloading it) and reads the result.
 func (p Port) ResolveSource() (string, error) {
 	if p.Package.Checksum != "" {
 		return p.Package.Checksum, nil
 	}
 
-	// Resolve against the remote: no clone, and no stale local HEAD.
+	var (
+		repoDir      string
+		isThirdParty bool
+	)
+	if p.MatchedConfig != nil {
+		repoDir = p.MatchedConfig.PortConfig.RepoDir
+		isThirdParty = p.MatchedConfig.PortConfig.IsThirdParty()
+	}
+
 	resolved := refs.ResolvePort(refs.PortInfo{
-		NameVersion: p.NameVersion(),
-		Url:         p.Package.Url,
-		Ref:         p.Package.Ref,
+		NameVersion:  p.NameVersion(),
+		Url:          p.Package.Url,
+		Ref:          p.Package.Ref,
+		RepoDir:      repoDir,
+		IsThirdParty: isThirdParty,
 	})
 	if resolved.ResolvedCommit != "" {
 		return resolved.ResolvedCommit, nil
+	}
+	if resolved.Error != nil {
+		return "", fmt.Errorf("failed to resolve source of %s -> %w", p.NameVersion(), resolved.Error)
 	}
 
 	return p.GetCommitHash(p.NameVersion(), p.DevDep || p.HostDep)
@@ -271,7 +289,7 @@ func (p Port) GetCommitHash(nameVersion string, native bool) (string, error) {
 		return r.meta, r.err
 	}
 
-	// Don't cache ErrRepoNotExit — the repo may be cloned later in the same run.
+	// Resolves a port's source identity by clone/download its source.
 	result, err := p.doGetCommitHash(nameVersion, native)
 	if err != nil {
 		return "", err
@@ -281,6 +299,14 @@ func (p Port) GetCommitHash(nameVersion string, native bool) (string, error) {
 	return result, nil
 }
 
+// doGetCommitHash resolves a port's source identity.
+//
+//   - Git sources: ensure the repo exists locally (restore or clone it if
+//     missing) and return its checked-out commit.
+//   - Archive sources: download the archive if missing and return its SHA256 checksum.
+//   - Virtual ports: return an empty string.
+//
+// native marks the port as a host/dev dependency when it is initialized.
 func (p Port) doGetCommitHash(nameVersion string, native bool) (string, error) {
 	var port = Port{DevDep: native}
 	if err := port.Init(p.ctx, nameVersion); err != nil {
