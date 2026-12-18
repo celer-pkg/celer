@@ -135,15 +135,16 @@ func (p PythonTool) wheelhouseInstallCommand(specs []string, wheelhouseDir strin
 	return builder.String()
 }
 
-// PipDownload runs `pip download` to materialize the full resolved wheel set
-// (including transitive deps) into destDir.
-func (p PythonTool) PipDownload(specs []string, destDir string, pipConfig context.PythonConfig) error {
+// PipWheel runs `pip wheel` to materialize the full resolved wheel set into destDir.
+// Building source distributions into wheels here avoids needing their PEP 517 build
+// dependencies in the wheelhouse when installing offline later.
+func (p PythonTool) PipWheel(specs []string, destDir string, pipConfig context.PythonConfig) error {
 	var builder strings.Builder
 	if p.ldLibraryPath != "" {
 		fmt.Fprintf(&builder, "LD_LIBRARY_PATH=%s ", p.ldLibraryPath)
 	}
 	builder.WriteString(p.Path)
-	builder.WriteString(" -m pip download -d ")
+	builder.WriteString(" -m pip wheel --use-pep517 --wheel-dir ")
 	builder.WriteString(destDir)
 	if pipConfig != nil {
 		if indexUrl := pipConfig.GetIndexUrl(); indexUrl != "" {
@@ -162,6 +163,6 @@ func (p PythonTool) PipDownload(specs []string, destDir string, pipConfig contex
 	builder.WriteString(" ")
 	builder.WriteString(strings.Join(specs, " "))
 
-	executor := cmd.NewExecutor("[python3 download wheels]", builder.String())
+	executor := cmd.NewExecutor("[python3 build wheels]", builder.String())
 	return executor.Execute()
 }

@@ -127,34 +127,51 @@ func pipInstall(ctx context.Context, pipConfig context.PythonConfig, specs *[]st
 			}
 		}
 
-		// —— On cache miss, download the resolved wheel set (include its dependencies) —————————————————————————
-		// into a fresh tmp dir, merge into the wheelhouse, and store into pkgcache finally.
-		if !restored {
+		// Build the resolved wheel set (including its dependencies) into a fresh
+		// tmp dir, then merge it into the wheelhouse and store it into pkgcache.
+		buildWheels := func() error {
 			tmpDir, err := dirs.NewTmpFilesDir()
 			if err != nil {
-				return fmt.Errorf("failed to create tmp dir for pip download -> %w", err)
+				return fmt.Errorf("failed to create tmp dir for pip wheel -> %w", err)
 			}
-			if err := PythonTool.PipDownload([]string{spec}, tmpDir, pipConfig); err != nil {
-				os.RemoveAll(tmpDir)
-				return fmt.Errorf("failed to download python wheels %v -> %w", spec, err)
-			}
+			defer os.RemoveAll(tmpDir)
 
+			if err := PythonTool.PipWheel([]string{spec}, tmpDir, pipConfig); err != nil {
+				return fmt.Errorf("failed to build python wheels %v -> %w", spec, err)
+			}
 			if err := fileio.MergeDir(tmpDir, wheelhouseDir); err != nil {
-				os.RemoveAll(tmpDir)
 				return fmt.Errorf("failed to merge wheels into wheelhouse -> %w", err)
 			}
-
 			if canStore {
 				if err := wheelCache.Store(cacheKey, tmpDir); err != nil {
 					logger.Printf(logger.Warning, "[✘] failed to cache python wheels for '%s': %v\n", spec, err)
 				}
 			}
-			os.RemoveAll(tmpDir)
+			return nil
+		}
+
+		// On cache miss, build wheels before installing.
+		if !restored {
+			if err := buildWheels(); err != nil {
+				return err
+			}
 		}
 
 		// Install this spec from the wheelhouse finally.
 		if err := PythonTool.InstallFromWheelhouse([]string{spec}, wheelhouseDir); err != nil {
-			return fmt.Errorf("failed to install python package '%s' -> %w", spec, err)
+			// Older cache entries may contain only source distributions, whose PEP 517
+			// build dependencies need not be present in the wheelhouse. Rebuild them
+			// into wheels when online.
+			if !restored || ctx.Offline() {
+				return fmt.Errorf("failed to install python package '%s' -> %w", spec, err)
+			}
+			logger.Printf(logger.Warning, "[!] cached python wheels for '%s' are not installable offline, rebuilding: %v\n", spec, err)
+			if err := buildWheels(); err != nil {
+				return err
+			}
+			if err := PythonTool.InstallFromWheelhouse([]string{spec}, wheelhouseDir); err != nil {
+				return fmt.Errorf("failed to install python package '%s' -> %w", spec, err)
+			}
 		}
 	}
 	return finishPipInstall(specs, venvDir)
