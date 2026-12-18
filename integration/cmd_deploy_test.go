@@ -253,7 +253,7 @@ func TestDeploy_Clone_ExistingRepo_ResetsToResolvedCommit(t *testing.T) {
 		"test@1.0": olderCommit,
 	})
 
-	// Call Clone with the existing repo — it should HardReset to the resolved commit.
+	// Call Clone with the existing repo — it should check out the resolved commit.
 	config := buildsystems.BuildConfig{
 		Ctx: celer,
 		PortConfig: buildsystems.PortConfig{
@@ -274,6 +274,54 @@ func TestDeploy_Clone_ExistingRepo_ResetsToResolvedCommit(t *testing.T) {
 	}
 	if currentCommit != olderCommit {
 		t.Fatalf("expected resolved commit %s, got %s", olderCommit, currentCommit)
+	}
+}
+
+func TestDeploy_Clone_ExistingRepo_DirtyPreserved(t *testing.T) {
+	dirs.RemoveAllForTest()
+	defer refs.StoreResolvedCommits(nil)
+	celer := newTestCeler(t, "", testProject)
+
+	repoUrl, headCommit, olderCommit := setupTestRepo(t)
+
+	repoDir := filepath.Join(t.TempDir(), "src")
+	if err := git.NewClone(repoUrl, "master", repoDir).IgnoreSubmodule(true).Clone("[test]", "test@1.0"); err != nil {
+		t.Fatalf("initial clone failed: %v", err)
+	}
+
+	// Leave a local modification that must survive the clone step.
+	localFile := filepath.Join(repoDir, "local-change.txt")
+	if err := os.WriteFile(localFile, []byte("keep me"), 0o644); err != nil {
+		t.Fatalf("failed to create local change: %v", err)
+	}
+
+	refs.StoreResolvedCommits(map[string]string{
+		"test@1.0": olderCommit,
+	})
+
+	config := buildsystems.BuildConfig{
+		Ctx: celer,
+		PortConfig: buildsystems.PortConfig{
+			LibName:    "test",
+			LibVersion: "1.0",
+			RepoDir:    repoDir,
+		},
+	}
+
+	if err := config.Clone(repoUrl, "master", "", 0); err != nil {
+		t.Fatalf("Clone failed: %v", err)
+	}
+
+	// The dirty repo must not be reset or cleaned.
+	currentCommit, err := git.GetCommitHash(repoDir)
+	if err != nil {
+		t.Fatalf("failed to get commit after Clone: %v", err)
+	}
+	if currentCommit != headCommit {
+		t.Fatalf("expected dirty repo to stay at %s, got %s", headCommit, currentCommit)
+	}
+	if _, err := os.Stat(localFile); err != nil {
+		t.Fatalf("expected local change to be preserved: %v", err)
 	}
 }
 

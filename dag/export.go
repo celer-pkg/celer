@@ -76,7 +76,7 @@ func buildDag(ctx context.Context, roots []string, ignoreCache bool) (*Dag, erro
 		return nil, err
 	}
 
-	targetNodes, cached, err := classifyNodes(ctx, mergedNodes, ignoreCache)
+	targetNodes, cachedNodes, noBuildNodes, err := classifyNodes(ctx, mergedNodes, ignoreCache)
 	if err != nil {
 		return nil, err
 	}
@@ -91,7 +91,8 @@ func buildDag(ctx context.Context, roots []string, ignoreCache bool) (*Dag, erro
 		Project:      projectName,
 		BuildType:    ctx.BuildType(),
 		TargetNodes:  targetNodes,
-		Cached:       cached,
+		NoBuildNodes: noBuildNodes,
+		CachedNodes:  cachedNodes,
 		LocalNodes:   localPins,
 	}
 
@@ -147,18 +148,21 @@ func writeDag(report *Dag, outPath string) error {
 		dagPath = outPath
 	}
 
-	cached := ""
-	if len(report.Cached) > 0 {
-		cached = fmt.Sprintf(", %d restored from pkgcache", len(report.Cached))
+	details := ""
+	if len(report.CachedNodes) > 0 {
+		details += fmt.Sprintf(", %d restored from pkgcache", len(report.CachedNodes))
+	}
+	if len(report.NoBuildNodes) > 0 {
+		details += fmt.Sprintf(", %d installed without building", len(report.NoBuildNodes))
 	}
 
 	logger.PrintInfo("the schedule pins conf '%s' and ports '%s'", report.ConfRef, report.PortsRef)
 
 	if len(report.TargetNodes) == 0 {
-		logger.PrintSuccess("%s written: nothing to build for project %s%s.", dagPath, report.Project, cached)
+		logger.PrintSuccess("%s written: nothing to build for project %s%s.", dagPath, report.Project, details)
 		return nil
 	}
-	logger.PrintSuccess("%s written: %d nodes to build for project %s%s.", dagPath, len(report.TargetNodes), report.Project, cached)
+	logger.PrintSuccess("%s written: %d nodes to build for project %s%s.", dagPath, len(report.TargetNodes), report.Project, details)
 	return nil
 }
 
@@ -266,6 +270,7 @@ func hashClosure(ctx context.Context, roots []string, schedulePins map[string]st
 			BuildHash:    buildhash,
 			Checksum:     schedulePins[nameVersion],
 			Dependencies: []string{},
+			buildSystem:  port.MatchedConfig.BuildSystem,
 		}
 		nodes[nameVersion] = node
 
@@ -294,35 +299,55 @@ func hashClosure(ctx context.Context, roots []string, schedulePins map[string]st
 	return result, nil
 }
 
-// classifyNodes splict notes into two parts, one is scheduled to build,
-// anther one is already cached in pkgcache.
-func classifyNodes(ctx context.Context, nodes []node, ignoreCache bool) ([]node, []string, error) {
-	pkgCache := ctx.PkgCache()
-	if pkgCache == nil {
-		return nodes, nil, nil
+// classifyNodes splits nodes into the ones an agent has to build, the ones
+// already cached in pkgcache, and the ones that need no build job at all.
+func classifyNodes(ctx context.Context, nodes []node, ignoreCache bool) ([]node, []cachedNode, []node, error) {
+	targets := make([]node, 0, len(nodes))
+	var cachedNodes []cachedNode
+	var noBuildNodes []node
+
+	// nobuild and prebuilt nodes never become agent jobs: neither writes a shared
+	// artifact to pkgcache, and their consumers install them directly.
+	buildable := make([]node, 0, len(nodes))
+	for _, node := range nodes {
+		if !node.buildRequired() {
+			noBuildNodes = append(noBuildNodes, node)
+			continue
+		}
+		buildable = append(buildable, node)
 	}
 
-	// Return all as scheduled nodes when artifact cache is not configured or cache is ignored.
+	pkgCache := ctx.PkgCache()
+	if pkgCache == nil {
+		return nil, nil, nil, fmt.Errorf("pkgcache is not configured, it is required to export a build DAG")
+	}
 	artifactCache := pkgCache.GetArtifactCache()
-	if artifactCache == nil || ignoreCache {
-		return nodes, nil, nil
+	if artifactCache == nil {
+		return nil, nil, nil, fmt.Errorf("pkgcache artifact cache is not configured, it is required to export a build DAG")
+	}
+
+	// Return all buildable nodes as scheduled when cache is ignored.
+	if ignoreCache {
+		return buildable, nil, noBuildNodes, nil
 	}
 
 	// Collect nodes whose artifact is not stored in pkgcache.
-	targets := make([]node, 0, len(nodes))
-	var cached []string
-	for _, item := range nodes {
+	for _, item := range buildable {
 		exist, err := artifactCache.Exists(item.NameVersion, item.BuildHash)
 		if err != nil {
-			return nil, nil, fmt.Errorf("failed to check the pkgcache for '%s' -> %w", item.NameVersion, err)
+			return nil, nil, nil, fmt.Errorf("failed to check the pkgcache for '%s' -> %w", item.NameVersion, err)
 		}
 		if exist {
-			cached = append(cached, item.NameVersion)
+			cachedNodes = append(cachedNodes, cachedNode{
+				NameVersion: item.NameVersion,
+				BuildHash:   item.BuildHash,
+				Checksum:    item.Checksum,
+			})
 			continue
 		}
 		targets = append(targets, item)
 	}
-	return targets, cached, nil
+	return targets, cachedNodes, noBuildNodes, nil
 }
 
 // resolveSource resolves the source revision of a port against the remote and pins

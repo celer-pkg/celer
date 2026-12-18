@@ -398,14 +398,14 @@ pipeline {
         stage('Distribute the schedule') {
             steps {
                 script {
-                    // The key is omitted when pkgcache already has every node, and an empty
-                    // dag simply leaves nothing to schedule.
+                    // The key is omitted when no node needs a build job: cached nodes are
+                    // restored by the apply stage, and no_build_nodes need no compilation.
                     def dag = readJSON(file: 'dag.json')
                     def targetNodes = dag.target_nodes ?: []
                     def scheduled = targetNodes*.name_version
 
                     if (targetNodes.isEmpty()) {
-                        echo 'nothing to build: pkgcache has already cached every port'
+                        echo 'nothing to build: no port needs a build job'
                         return
                     }
 

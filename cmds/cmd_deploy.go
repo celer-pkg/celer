@@ -96,7 +96,10 @@ Examples:
 					return logger.PrintError(err, "failed to check circular dependency and version conflict.")
 				}
 
-				// Resolve all dependency refs before any clone/download begins.
+				// Resolve all dependency refs. Third-party sources are materialized here
+				// (pkgcache restore first, clone only on a miss) so their configured refs
+				// can be resolved locally instead of querying the remote. This also
+				// applies to --export-dag, which pins the same commit hashes.
 				if err := d.resolveAllRefs(); err != nil {
 					return logger.PrintError(err, "failed to resolve refs.")
 				}
@@ -307,32 +310,63 @@ func (d *DeployCmd) checkProject() error {
 }
 
 func (d *DeployCmd) resolveAllRefs() error {
-	// Collect all ports (top-level + transitive dependencies) into []refs.PortInfo.
+	// Collect all ports (top-level + transitive dependencies) into [name@version]refs.PortInfo.
 	collected := make(map[string]refs.PortInfo)
-	var collect func(nameVersion string) error
 
-	collect = func(nameVersion string) error {
-		if _, exists := collected[nameVersion]; exists {
+	// Match Port.visitedKey: target and host/dev contexts are distinct ports.
+	collectKey := func(nameVersion string, devDep, hostDep bool) string {
+		if devDep || hostDep {
+			return nameVersion + "[dev]"
+		}
+		return nameVersion
+	}
+
+	var collect func(nameVersion string, devDep, hostDep bool) error
+	collect = func(nameVersion string, devDep, hostDep bool) error {
+		key := collectKey(nameVersion, devDep, hostDep)
+		if _, exists := collected[key]; exists {
 			return nil
 		}
 
-		var port configs.Port
+		port := configs.Port{DevDep: devDep, HostDep: hostDep}
 		if err := port.Init(d.Celer, nameVersion); err != nil {
 			return err
 		}
-		collected[nameVersion] = refs.PortInfo{
-			NameVersion: port.NameVersion(),
-			Url:         port.Package.Url,
-			Ref:         port.Package.Ref,
-			Checksum:    port.Package.Checksum,
+
+		var (
+			repoDir      string
+			isThirdParty bool
+		)
+		if port.MatchedConfig != nil {
+			repoDir = port.MatchedConfig.PortConfig.RepoDir
+			isThirdParty = port.MatchedConfig.PortConfig.IsThirdParty()
 		}
-		for _, dep := range port.MatchedConfig.Dependencies {
-			if err := collect(dep); err != nil {
+		collected[key] = refs.PortInfo{
+			NameVersion:  port.NameVersion(),
+			Url:          port.Package.Url,
+			Ref:          port.Package.Ref,
+			Checksum:     port.Package.Checksum,
+			RepoDir:      repoDir,
+			IsThirdParty: isThirdParty,
+		}
+
+		// Third-party ports never query the remote commit hash for a ref:
+		// Materialize their source first (repo cache, then clone/download on a cache miss) so the
+		// configured ref can be resolved to a commit locally up front, together with all other ports' commits.
+		if isThirdParty && port.Package.Checksum == "" && strings.HasSuffix(port.Package.Url, ".git") {
+			if _, err := port.ResolveSource(); err != nil {
+				return fmt.Errorf("failed to prepare source for resolving %s -> %w", nameVersion, err)
+			}
+		}
+
+		// Propagate dev/host context the same way Port.Clone does.
+		for _, dep := range port.MatchedConfig.DevDependencies {
+			if err := collect(dep, true, false); err != nil {
 				return err
 			}
 		}
-		for _, dep := range port.MatchedConfig.DevDependencies {
-			if err := collect(dep); err != nil {
+		for _, dep := range port.MatchedConfig.Dependencies {
+			if err := collect(dep, port.DevDep, port.DevDep || port.HostDep); err != nil {
 				return err
 			}
 		}
@@ -340,7 +374,7 @@ func (d *DeployCmd) resolveAllRefs() error {
 	}
 
 	for _, port := range d.Celer.Project().GetPorts() {
-		if err := collect(port); err != nil {
+		if err := collect(port, false, false); err != nil {
 			return err
 		}
 	}
@@ -351,16 +385,18 @@ func (d *DeployCmd) resolveAllRefs() error {
 	}
 
 	projectName := d.Celer.Project().GetName()
-	resolvedRefs := refs.ResolvePorts(portInfos)
+	resolvedRefs := refs.ToResolvedRefs(portInfos)
 
 	// Store resolved commits for use during clone/checkout.
 	commits := make(map[string]string, len(resolvedRefs))
-	for _, r := range resolvedRefs {
-		if r.ResolvedCommit != "" {
-			commits[r.NameVersion] = r.ResolvedCommit
+	for _, ref := range resolvedRefs {
+		if ref.ResolvedCommit != "" {
+			commits[ref.NameVersion] = ref.ResolvedCommit
 		}
 	}
 	refs.StoreResolvedCommits(commits)
+
+	// Print all resolved ports ref/commit in table format.
 	refs.PrintResolvedRefs(projectName, resolvedRefs)
 
 	// Save to file in deployments.
@@ -370,13 +406,13 @@ func (d *DeployCmd) resolveAllRefs() error {
 		return err
 	}
 
-	env := snapshot.BuildEnv{
+	buildEnv := snapshot.BuildEnv{
 		ExportedAt:   time.Now(),
 		CelerVersion: d.Celer.Version(),
 		Platform:     d.Celer.Platform().GetName(),
 		Project:      projectName,
 	}
-	if err := snapshot.SaveSnapshotMarkdown(filePath, env, resolvedRefs); err != nil {
+	if err := snapshot.SaveSnapshotMarkdown(filePath, buildEnv, resolvedRefs); err != nil {
 		return fmt.Errorf("failed to save snapshot -> %w", err)
 	}
 	logger.Printf(logger.Success, "Snapshot saved to: %s\n", filePath)
@@ -384,7 +420,7 @@ func (d *DeployCmd) resolveAllRefs() error {
 	// Abort deploy if any ref resolution failed.
 	var failedPorts []string
 	for _, r := range resolvedRefs {
-		if r.Error != "" {
+		if r.Error != nil {
 			failedPorts = append(failedPorts, r.NameVersion)
 		}
 	}

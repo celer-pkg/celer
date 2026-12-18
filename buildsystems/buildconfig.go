@@ -28,7 +28,7 @@ import (
 var (
 	CStandards   = []string{"c90", "c99", "c11", "c17", "c23"}
 	CXXStandards = []string{"c++98", "c++11", "c++14", "c++17", "c++20", "c++23"}
-	buildSystems = []string{"cmake", "makefiles", "meson", "qmake", "b2", "gyp", "bazel", "nobuild", "prebuilt", "python", "pip", "custom"}
+	buildSystems = []string{"cmake", "makefiles", "meson", "qmake", "b2", "gyp", "bazel", "nobuild", "prebuilt", "pip", "custom"}
 )
 
 type PortConfig struct {
@@ -403,35 +403,7 @@ func (b *BuildConfig) Clone(repoUrl, repoRef, archiveName string, depth int) (er
 				entities = nil
 			}
 			if len(entities) > 0 {
-				if b.PortConfig.Checksum != "" {
-					// Hard reset to specified git commit hash for real git repo.
-					if strings.HasSuffix(repoUrl, ".git") {
-						if err := git.HardReset(b.PortConfig.RepoDir, b.PortConfig.Checksum); err != nil {
-							return err
-						}
-						return nil
-					}
-
-					// For the archive repository: the tree was extracted from this
-					// port's archive and is tracked as a local repo, so clean it
-					// instead of extracting it again.
-					if modified, err := git.IsModified(b.PortConfig.RepoDir); err != nil {
-						return err
-					} else if modified {
-						if err := git.CleanRepo(b.PortConfig.nameVersion(), b.PortConfig.RepoDir); err != nil {
-							return err
-						}
-					}
-					return nil
-				} else {
-					// Pin to resolved commit if available (from pre-deploy ref resolution).
-					if commit := refs.GetResolvedCommit(b.PortConfig.nameVersion()); commit != "" {
-						if err := git.HardReset(b.PortConfig.RepoDir, commit); err != nil {
-							return err
-						}
-					}
-					return nil
-				}
+				return b.syncExistingSource(repoUrl)
 			} else {
 				// Remove empty folder to let download or clone again.
 				if err := os.RemoveAll(b.PortConfig.RepoDir); err != nil {
@@ -827,6 +799,50 @@ func (b *BuildConfig) Install(url, ref, archive string) error {
 	return nil
 }
 
+// syncExistingSource aligns an existing source tree with the resolved commit
+// when it is safe to do so. Local changes are always kept: only an explicit
+// --clean-source is allowed to discard them.
+func (b *BuildConfig) syncExistingSource(repoUrl string) error {
+	commit := ""
+	if b.PortConfig.Checksum != "" {
+		// An archive tree is already the configured source; nothing to check out.
+		if !strings.HasSuffix(repoUrl, ".git") {
+			return nil
+		}
+		commit = b.PortConfig.Checksum
+	} else {
+		// Pin to resolved commit if available (from pre-deploy ref resolution).
+		commit = refs.GetResolvedCommit(b.PortConfig.nameVersion())
+	}
+	if commit == "" {
+		return nil
+	}
+
+	// Warning when local source is changed.
+	modified, err := git.IsModified(b.PortConfig.RepoDir)
+	if err != nil {
+		return err
+	}
+	if modified {
+		logger.PrintWarning("%s's source repo has local changes, keeping the current source state. "+
+			"Pass --clean-source to discard them.", b.PortConfig.nameVersion())
+		return nil
+	}
+
+	// Do nothing when the local commit is the same as expected.
+	currentCommit, err := git.GetCommitHash(b.PortConfig.RepoDir)
+	if err != nil {
+		return fmt.Errorf("failed to read current commit of %s -> %w", b.PortConfig.nameVersion(), err)
+	}
+	if currentCommit == commit {
+		return nil
+	}
+
+	// ChangeBranch checks the repo is clean before checking out and does not
+	// remove untracked or ignored files.
+	return git.ChangeBranch(b.PortConfig.nameVersion(), b.PortConfig.RepoDir, commit)
+}
+
 func (b *BuildConfig) generateCMakeConfig() error {
 	cmakeConfigPath := filepath.Join(filepath.Dir(b.PortConfig.PortFile), "cmake_config.toml")
 	if !fileio.PathExists(cmakeConfigPath) {
@@ -949,6 +965,10 @@ func (b *BuildConfig) GetLogPath(suffix string) string {
 
 func (b *BuildConfig) Configured() bool {
 	return b.buildSystem.configured()
+}
+
+func (p *PortConfig) IsThirdParty() bool {
+	return fileio.PathExists(dirs.GetPortPath(p.LibName, p.LibVersion))
 }
 
 // pythonEnvChecker is implemented by build systems that need the host venv.

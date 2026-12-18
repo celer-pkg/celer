@@ -27,15 +27,20 @@ var (
 	// clonedPorts tracks which ports have already been cloned during a single
 	// cloneAllRepos invocation, to avoid redundant Init() + Clone() calls.
 	clonedPorts = map[string]bool{}
+
+	// deployedPorts tracks which ports have already been synced to the device
+	// during a single deploy run, so a shared dependency is not rsynced once per parent.
+	deployedPorts = map[string]bool{}
 )
 
 type InstallOptions struct {
-	Force       bool
-	Recursive   bool
-	Prefer      InstallPrefer
-	StagingDir  string
-	CleanSource bool
-	DryRun      bool
+	Force           bool
+	Recursive       bool
+	Prefer          InstallPrefer
+	StagingDir      string
+	CleanSource     bool
+	Deploy          bool
+	SourcesPrepared bool // Sources, build tools, and meta were prepared for this install tree before compilation.
 }
 
 type RemoveOptions struct {

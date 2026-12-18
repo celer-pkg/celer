@@ -198,15 +198,8 @@ func (i *InstallCmd) install(nameVersion string) error {
 
 	expect := dag.Expectation{Banner: true}
 	if i.dagInfo != nil {
-		// A node of the schedule is either one of its scheduled nodes, with the build
-		// hash it expects, or a node pkgcache already had, which is not scheduled
-		// and cannot be installed here.
-		expected, ok := i.dagInfo.DagHashes[nameVersion]
+		expected, ok := i.dagExpectation(nameVersion)
 		if !ok {
-			if i.dagInfo.DagCached[nameVersion] {
-				return logger.PrintError(fmt.Errorf("%s is already in the pkgcache, it is not scheduled in %s", nameVersion, i.applyDag),
-					"failed to install %s", nameVersion)
-			}
 			return logger.PrintError(fmt.Errorf("%s is not part of %s", nameVersion, i.applyDag),
 				"failed to install %s", nameVersion)
 		}
@@ -216,6 +209,21 @@ func (i *InstallCmd) install(nameVersion string) error {
 
 	_, err = dag.Install(i.Celer, nameVersion, i.Dev, options, expect)
 	return err
+}
+
+// dagExpectation returns the build hash a node of the schedule expects.
+//
+// A cached node is part of the schedule too, so it can be restored from pkgcache;
+// older schedules do not record its hash, in which case validation is left to the
+// install path.
+func (i *InstallCmd) dagExpectation(nameVersion string) (string, bool) {
+	if expected, ok := i.dagInfo.DagHashes[nameVersion]; ok {
+		return expected, true
+	}
+	if i.dagInfo.DagCached[nameVersion] {
+		return "", true
+	}
+	return "", false
 }
 
 func (i *InstallCmd) overrideFlags() error {

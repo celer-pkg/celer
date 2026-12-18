@@ -42,7 +42,7 @@ func PrintResolvedRefs(projectName string, results []ResolvedRef) {
 			url:       r.Url,
 			ref:       r.OriginalRef,
 			resolved:  resolved,
-			isError:   r.Error != "",
+			isError:   r.Error != nil,
 			isVirtual: r.SourceType == SourceVirtual,
 		})
 	}

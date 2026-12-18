@@ -1,8 +1,11 @@
 package refs
 
 import (
+	"fmt"
+	"path/filepath"
 	"strings"
 
+	"github.com/celer-pkg/celer/internal/fileio"
 	"github.com/celer-pkg/celer/internal/git"
 )
 
@@ -23,19 +26,21 @@ type ResolvedRef struct {
 	OriginalRef    string // ref as declared in port.toml
 	Checksum       string // checksum field (if set, overrides ref)
 	ResolvedCommit string // full 40-char commit hash (git only)
-	Error          string // non-empty if resolution failed
+	Error          error  // non-nil if resolution failed
 }
 
 // PortInfo holds the minimal port information needed for ref resolution.
 // This decouples the refs package from the configs package to avoid import cycles.
 type PortInfo struct {
-	NameVersion string
-	Url         string
-	Ref         string
-	Checksum    string
+	NameVersion  string
+	Url          string
+	Ref          string
+	Checksum     string
+	RepoDir      string
+	IsThirdParty bool
 }
 
-// ResolvePort resolves one port's reference to a full commit hash or URL.
+// ResolvePort resolves one port's reference into a ResolvedRef.
 func ResolvePort(info PortInfo) ResolvedRef {
 	result := ResolvedRef{
 		NameVersion: info.NameVersion,
@@ -57,7 +62,7 @@ func ResolvePort(info PortInfo) ResolvedRef {
 		result.SourceType = SourceGit
 		commit, err := resolveGitRef(info)
 		if err != nil {
-			result.Error = err.Error()
+			result.Error = err
 		} else {
 			result.ResolvedCommit = commit
 		}
@@ -69,8 +74,8 @@ func ResolvePort(info PortInfo) ResolvedRef {
 	return result
 }
 
-// ResolvePorts resolves each port's reference to a full commit hash or URL.
-func ResolvePorts(ports []PortInfo) []ResolvedRef {
+// ToResolvedRefs converts each PortInfo into a ResolvedRef using ResolvePort.
+func ToResolvedRefs(ports []PortInfo) []ResolvedRef {
 	results := make([]ResolvedRef, 0, len(ports))
 	for _, info := range ports {
 		results = append(results, ResolvePort(info))
@@ -78,6 +83,8 @@ func ResolvePorts(ports []PortInfo) []ResolvedRef {
 	return results
 }
 
+// resolveGitRef resolve ref's commit hash, but for third-party,
+// no commit hash will be return if source was still not exist.
 func resolveGitRef(info PortInfo) (string, error) {
 	if info.Checksum != "" {
 		return info.Checksum, nil
@@ -85,8 +92,28 @@ func resolveGitRef(info PortInfo) (string, error) {
 	if git.IsFullCommitHash(info.Ref) {
 		return info.Ref, nil
 	}
+
+	// THIRD-PARTY PORTS: Never query the remote. When the source is already
+	// present locally, resolve the configured ref to its commit from the local
+	// repo. Otherwise leave it unresolved; source restore/clone later uses the
+	// configured ref through pkgcache first and only clones on a cache miss.
+	if info.IsThirdParty {
+		if info.Ref == "" {
+			return "", nil
+		}
+		if info.RepoDir == "" || !fileio.PathExists(filepath.Join(info.RepoDir, ".git")) {
+			return "", nil
+		}
+		commit, err := git.ResolveRefCommit(info.RepoDir, info.Ref)
+		if err != nil {
+			return "", fmt.Errorf("failed to resolve ref %q for %s from local repo -> %w",
+				info.Ref, info.NameVersion, err)
+		}
+		return commit, nil
+	}
 	if info.Ref == "" {
 		return git.GetRemoteHeadCommit(info.NameVersion, info.Url)
 	}
+
 	return git.GetRemoteRefCommit(info.NameVersion, info.Url, info.Ref)
 }

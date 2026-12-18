@@ -45,8 +45,8 @@ func SaveSnapshotMarkdown(filePath string, env BuildEnv, resolvedRefs []refs.Res
 		line := fmt.Sprintf("| %s | %s | %s | %s | %s |",
 			r.NameVersion, r.SourceType, url, ref, resolved)
 
-		if r.Error != "" {
-			line += " error: " + r.Error
+		if r.Error != nil {
+			line += " error: " + r.Error.Error()
 		}
 
 		buffer.WriteString(line)
