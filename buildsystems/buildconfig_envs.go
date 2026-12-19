@@ -476,6 +476,7 @@ func (b *BuildConfig) appendIncludeDir(includeDir string) {
 	case "gcc", "clang", "qcc":
 		cflags := strings.Fields(os.Getenv("CFLAGS"))
 		cxxflags := strings.Fields(os.Getenv("CXXFLAGS"))
+		cppflags := strings.Fields(os.Getenv("CPPFLAGS"))
 
 		// Check if this is a dependency include dir (tmp/staging-xxx/include) - if so, prepend it.
 		targetDir := filepath.Join(b.PortConfig.StagingDir, b.PortConfig.LibraryDir)
@@ -501,11 +502,19 @@ func (b *BuildConfig) appendIncludeDir(includeDir string) {
 			}
 			newAppended = true
 		}
+		if !slices.Contains(cppflags, includeFlag) {
+			if isDepsIncludeDir {
+				cppflags = append([]string{includeFlag}, cppflags...)
+			} else {
+				cppflags = append(cppflags, includeFlag)
+			}
+			newAppended = true
+		}
 
 		// Update environment variable with modified flags.
 		if newAppended {
 			b.envBackup.setenv("CFLAGS", strings.Join(cflags, " "))
-			b.envBackup.setenv("CPPFLAGS", strings.Join(cflags, " "))
+			b.envBackup.setenv("CPPFLAGS", strings.Join(cppflags, " "))
 			b.envBackup.setenv("CXXFLAGS", strings.Join(cxxflags, " "))
 		}
 
@@ -547,6 +556,7 @@ func (b *BuildConfig) appendSystemIncludeDir(includeDir string) {
 	case "gcc", "clang", "qcc":
 		cflags := strings.Fields(os.Getenv("CFLAGS"))
 		cxxflags := strings.Fields(os.Getenv("CXXFLAGS"))
+		cppflags := strings.Fields(os.Getenv("CPPFLAGS"))
 
 		includeFlag := "-idirafter" + includeDir
 		var newAppended = false
@@ -558,11 +568,15 @@ func (b *BuildConfig) appendSystemIncludeDir(includeDir string) {
 			cxxflags = append(cxxflags, includeFlag)
 			newAppended = true
 		}
+		if !slices.Contains(cppflags, includeFlag) {
+			cppflags = append(cppflags, includeFlag)
+			newAppended = true
+		}
 
 		// Update environment variable with modified flags.
 		if newAppended {
 			b.envBackup.setenv("CFLAGS", strings.Join(cflags, " "))
-			b.envBackup.setenv("CPPFLAGS", strings.Join(cflags, " "))
+			b.envBackup.setenv("CPPFLAGS", strings.Join(cppflags, " "))
 			b.envBackup.setenv("CXXFLAGS", strings.Join(cxxflags, " "))
 		}
 
