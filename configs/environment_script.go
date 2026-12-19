@@ -125,7 +125,7 @@ func installedIncludeLibFlags(toolchainName string) (incPrefix, libPrefix string
 	case "msvc", "clang-cl":
 		return "/I", "/LIBPATH:"
 	default: // gcc, clang, qcc
-		return "-I", "-L"
+		return "-isystem ", "-L"
 	}
 }
 

@@ -463,8 +463,8 @@ func (b *BuildConfig) hasPythonBuildTool() bool {
 
 func (b *BuildConfig) appendIncludeDir(includeDir string) {
 	// Windows: MSVC/Clang-cl ------------------------------ Linux: GCC/Clang
-	// INCLUDE=xxx\include;%INCLUDE%  ---------------------- -I "xxx\include"
-	// CL=/external:anglebrackets /external:W0 %CL% -------- -I "xxx\include"
+	// INCLUDE=xxx\include;%INCLUDE%  ---------------------- -isystem "xxx\include"
+	// CL=/external:anglebrackets /external:W0 %CL% -------- -isystem "xxx\include"
 
 	// Toolchain may throw error if include dir not exists.
 	if !fileio.PathExists(includeDir) {
@@ -483,7 +483,7 @@ func (b *BuildConfig) appendIncludeDir(includeDir string) {
 
 		// Append include dir if not exists.
 		// Prepend dependency include dir flags to prioritize them.
-		includeFlag := "-I" + includeDir
+		includeFlag := "-isystem" + includeDir
 		var newAppended = false
 		if !slices.Contains(cflags, includeFlag) {
 			if isDepsIncludeDir {

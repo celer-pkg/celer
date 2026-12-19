@@ -588,7 +588,7 @@ func (b bazel) generateBazelrc(ccToolchainDir string) (string, error) {
 		depInclude := filepath.ToSlash(filepath.Join(depDir, "include"))
 		depLib := filepath.ToSlash(filepath.Join(depDir, "lib"))
 		if fileio.PathExists(depInclude) {
-			writeIncludeDir(&buffer, depInclude)
+			writeIncludeDir(&buffer, depInclude, toolchain.GetName())
 		}
 		if fileio.PathExists(depLib) {
 			writeLibDir(&buffer, depLib)
@@ -601,7 +601,7 @@ func (b bazel) generateBazelrc(ccToolchainDir string) (string, error) {
 
 	// Port options: include/lib dirs, language standards, CFLAGS/CXXFLAGS/LDFLAGS.
 	for _, dir := range b.IncludeDirs {
-		writeIncludeDir(&buffer, filepath.ToSlash(b.ExprVars.Expand(dir)))
+		writeIncludeDir(&buffer, filepath.ToSlash(b.ExprVars.Expand(dir)), toolchain.GetName())
 	}
 	for _, dir := range b.LibDirs {
 		writeLibDir(&buffer, filepath.ToSlash(b.ExprVars.Expand(dir)))
@@ -652,9 +652,13 @@ func writeFlags(buffer *bytes.Buffer, value string, options ...string) {
 	}
 }
 
-// writeIncludeDir and writeLibDir emit the flag pairs celer always writes together.
-func writeIncludeDir(buffer *bytes.Buffer, dir string) {
-	writeFlags(buffer, "-I"+dir, "copt", "cxxopt")
+func writeIncludeDir(buffer *bytes.Buffer, dir, toolchainName string) {
+	flag := "-I" + dir
+	switch toolchainName {
+	case "gcc", "clang", "qcc":
+		flag = "-isystem" + dir
+	}
+	writeFlags(buffer, flag, "copt", "cxxopt")
 }
 
 func writeLibDir(buffer *bytes.Buffer, dir string) {

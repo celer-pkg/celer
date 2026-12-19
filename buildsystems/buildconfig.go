@@ -1160,7 +1160,7 @@ func (b *BuildConfig) msvcEnvs() (string, error) {
 	targetDir := filepath.Join(b.PortConfig.StagingDir, b.PortConfig.LibraryDir)
 	var appendIncludeDir = func(includeDir string) {
 		includeDir = fileio.ToCygpath(includeDir)
-		includeFlag := "-I" + includeDir
+		includeFlag := "-isystem " + includeDir
 		cflags = append(cflags, includeFlag)
 		cxxflags = append(cxxflags, includeFlag)
 	}
