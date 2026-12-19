@@ -627,6 +627,11 @@ func (c *Celer) clonePorts() error {
 
 // loadProjectVars loads project-level variables into global ExprVars.
 func (c *Celer) loadProjectVars() {
+	// Infer PYTHON_VERSION (e.g. "3.12") from the project's [python] config before
+	// expanding project vars, which may reference it. Falls back to the system
+	// Python the venv is created from.
+	c.exprVars.Put("PYTHON_VERSION", c.targetPythonMinorVersion())
+
 	for _, item := range c.project.Vars {
 		parts := strings.Split(item, "=")
 		if len(parts) != 2 {
@@ -649,8 +654,4 @@ func (c *Celer) loadProjectVars() {
 		value = c.exprVars.Expand(value)
 		c.exprVars.Put(key, value)
 	}
-
-	// Infer PYTHON_VERSION (e.g. "3.12") from the project's [python] config, falling
-	// back to the system Python the venv is created from.
-	c.exprVars.Put("PYTHON_VERSION", c.targetPythonMinorVersion())
 }

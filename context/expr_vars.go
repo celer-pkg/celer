@@ -56,6 +56,11 @@ func (e *ExprVars) Put(key, value string) {
 	}
 }
 
+// Delete removes an expression variable.
+func (e *ExprVars) Delete(key string) {
+	delete(e.vars, key)
+}
+
 // Expand replace express with values.
 func (e ExprVars) Expand(content string) string {
 	if e.vars == nil {
