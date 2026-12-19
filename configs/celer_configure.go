@@ -200,9 +200,18 @@ func (c *Celer) SetProject(projectName string) error {
 	}
 
 	// Read project file and setup it.
-	if err := c.project.Init(c, projectName); err != nil {
+	var project Project
+	if err := project.Init(c, projectName); err != nil {
 		return err
 	}
+
+	// Drop variables of the previous project before replacing it.
+	for _, item := range c.project.Vars {
+		if key, _, ok := strings.Cut(item, "="); ok {
+			c.exprVars.Delete(strings.TrimSpace(key))
+		}
+	}
+	c.project = project
 	c.Main.Project = c.project.GetName()
 
 	// Set project's target_platform as current platform.
@@ -213,6 +222,8 @@ func (c *Celer) SetProject(projectName string) error {
 		}
 		c.Main.Platform = targetPlatform
 	}
+
+	c.loadProjectVars()
 
 	if err := c.save(); err != nil {
 		return err
