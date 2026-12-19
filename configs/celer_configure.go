@@ -120,6 +120,7 @@ func (c *Celer) SetBuildType(buildtype string) error {
 		return err
 	}
 
+	c.exprVars.Put("CMAKE_BUILD_TYPE", buildtype)
 	return nil
 }
 
