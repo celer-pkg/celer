@@ -35,7 +35,7 @@ func TestFixupInstalledScripts_StripsTransientTokensFromScripts(t *testing.T) {
 	configPath := filepath.Join(root, "bin", "foo-config")
 	mustWrite(t, configPath, ""+
 		"#!/bin/sh\n"+
-		"includedir=-I"+staging+"/include/foo\n")
+		"includedir=-isystem "+staging+"/include/foo\n")
 
 	if err := FixupInstalledScripts(root, staging); err != nil {
 		t.Fatal(err)

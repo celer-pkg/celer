@@ -577,7 +577,7 @@ func (m meson) appendIncludeArgs(includeArgs *[]string, includeDir string) {
 
 	switch toolchain.GetName() {
 	case "gcc", "clang":
-		*includeArgs = append(*includeArgs, fmt.Sprintf("'-I%s'", includeDir))
+		*includeArgs = append(*includeArgs, fmt.Sprintf("'-isystem%s'", includeDir))
 
 	case "msvc", "clang-cl":
 		*includeArgs = append(*includeArgs, fmt.Sprintf("'/I %q'", includeDir))

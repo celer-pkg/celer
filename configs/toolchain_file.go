@@ -155,7 +155,7 @@ func (c *Celer) preExposeInstalledDir(builder *strings.Builder, installedDir str
 	switch runtime.GOOS {
 	case "linux":
 		if toolchainName == "gcc" || toolchainName == "clang" || toolchainName == "qcc" {
-			fmt.Fprintf(&includeBuilder, `  string(APPEND ${flag_var} " -I${INSTALLED_DIR}/include")`+"\n")
+			fmt.Fprintf(&includeBuilder, `  string(APPEND ${flag_var} " -isystem ${INSTALLED_DIR}/include")`+"\n")
 		}
 	case "windows":
 		if toolchainName == "msvc" || toolchainName == "clang-cl" {

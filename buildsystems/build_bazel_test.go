@@ -208,15 +208,23 @@ func TestInstallArtifactClassifies(t *testing.T) {
 func TestWriteFlagHelpers(t *testing.T) {
 	var buffer bytes.Buffer
 	writeFlags(&buffer, "-O2", "copt", "cxxopt")
-	writeIncludeDir(&buffer, "/deps/include")
+	writeIncludeDir(&buffer, "/deps/include", "gcc")
 	writeLibDir(&buffer, "/deps/lib")
 
 	want := "build --copt=-O2\n" +
 		"build --cxxopt=-O2\n" +
-		"build --copt=-I/deps/include\n" +
-		"build --cxxopt=-I/deps/include\n" +
+		"build --copt=-isystem/deps/include\n" +
+		"build --cxxopt=-isystem/deps/include\n" +
 		"build --linkopt=-L/deps/lib\n" +
 		"build --linkopt=-Wl,-rpath-link,/deps/lib\n"
+	if got := buffer.String(); got != want {
+		t.Errorf("generated rc:\n%swant:\n%s", got, want)
+	}
+
+	buffer.Reset()
+	writeIncludeDir(&buffer, "C:/deps/include", "msvc")
+	want = "build --copt=-IC:/deps/include\n" +
+		"build --cxxopt=-IC:/deps/include\n"
 	if got := buffer.String(); got != want {
 		t.Errorf("generated rc:\n%swant:\n%s", got, want)
 	}
