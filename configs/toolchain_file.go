@@ -91,7 +91,7 @@ func (c *Celer) GenerateToolchainFile() error {
 	if strings.ToLower(c.platform.Toolchain.GetSystemName()) == "linux" {
 		fmt.Fprintf(&builder, "\n# Let executable binary locate dependency libraries from \"../lib\" automatically.\n")
 		fmt.Fprintf(&builder, "if(CMAKE_SYSTEM_NAME STREQUAL \"Linux\")\n")
-		fmt.Fprintf(&builder, "  set(%s %q)\n", "CMAKE_INSTALL_RPATH", `\$ORIGIN/../lib\;\$ORIGIN/../lib64`)
+		fmt.Fprintf(&builder, "  set(%s %q)\n", "CMAKE_INSTALL_RPATH", `$ORIGIN/../lib;$ORIGIN/../lib64`)
 		fmt.Fprintf(&builder, "endif()\n")
 	}
 
