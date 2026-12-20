@@ -21,7 +21,7 @@ var (
 	BuildtreesDir    string // "buildtrees"
 	DownloadsDir     string // "downloads"
 	PythonUserBase   string // "PYTHONUSERBASE"
-	TmpDir           string // "tmp"
+	TmpDir           string // "tmp/celer"
 	TestPkgCacheDir  string // "pkg-cache"
 )
 
@@ -37,7 +37,7 @@ func Init(workspaceDir string) {
 	BuildtreesDir = filepath.Join(WorkspaceDir, "buildtrees")
 	DownloadsDir = filepath.Join(WorkspaceDir, "downloads")
 	PythonUserBase = filepath.Join(WorkspaceDir, ".venv")
-	TmpDir = filepath.Join(WorkspaceDir, "tmp")
+	TmpDir = filepath.Join(WorkspaceDir, "tmp", "celer")
 	TestPkgCacheDir = filepath.Join(WorkspaceDir, "pkg-cache")
 }
 
@@ -83,32 +83,28 @@ func ParentDir(path string, levels int) string {
 	return path
 }
 
-// NewTmpFilesDir creates a unique timestamped directory under tmp and
-// returns its path.
+// NewTmpFilesDir creates a unique timestamped directory under the Celer-owned
+// runtime tmp directory and returns its path.
 func NewTmpFilesDir() (string, error) {
-	tmpRoot := filepath.Join(WorkspaceDir, "tmp")
-	if err := os.MkdirAll(tmpRoot, os.ModePerm); err != nil {
-		return "", fmt.Errorf("cannot mkdir tmp dir '%s' -> %w", tmpRoot, err)
+	if err := os.MkdirAll(TmpDir, os.ModePerm); err != nil {
+		return "", fmt.Errorf("cannot mkdir tmp dir '%s' -> %w", TmpDir, err)
 	}
 
-	// Create unique tmp files dir with nano timestamp.
-	dir, err := os.MkdirTemp(tmpRoot, fmt.Sprintf("files-%d-*", time.Now().UnixNano()))
+	dir, err := os.MkdirTemp(TmpDir, fmt.Sprintf("files-%d-*", time.Now().UnixNano()))
 	if err != nil {
 		return "", fmt.Errorf("cannot create tmp files dir -> %w", err)
 	}
 	return dir, nil
 }
 
-// NewTmpStagingDir creates a unique timestamped directory under tmp and
-// returns its path.
+// NewTmpStagingDir creates a unique timestamped staging directory under the
+// Celer-owned runtime tmp directory and returns its path.
 func NewTmpStagingDir(nameVersion string) (string, error) {
-	tmpRoot := filepath.Join(WorkspaceDir, "tmp")
-	if err := os.MkdirAll(tmpRoot, os.ModePerm); err != nil {
-		return "", fmt.Errorf("cannot mkdir tmp dir '%s' -> %w", tmpRoot, err)
+	if err := os.MkdirAll(TmpDir, os.ModePerm); err != nil {
+		return "", fmt.Errorf("cannot mkdir tmp dir '%s' -> %w", TmpDir, err)
 	}
 
-	// Create unique tmp staging dir with nano timestamp.
-	dir, err := os.MkdirTemp(tmpRoot, fmt.Sprintf("staging-%s-%d-*", nameVersion, time.Now().UnixNano()))
+	dir, err := os.MkdirTemp(TmpDir, fmt.Sprintf("staging-%s-%d-*", nameVersion, time.Now().UnixNano()))
 	if err != nil {
 		return "", fmt.Errorf("cannot create tmp staging dir -> %w", err)
 	}
@@ -130,9 +126,8 @@ func AcquireLock() (unlock func(), ok bool, err error) {
 	return func() { unlockFile(file) }, true, nil
 }
 
-// CleanTmp removes celer-owned temporary entries under the workspace tmp
-// directory. Only entries created by celer (prefixes "staging-" and "files-")
-// are removed.
+// CleanTmp removes runtime entries under the Celer-owned tmp directory. Only
+// entries created by celer (prefixes "staging-" and "files-") are removed.
 func CleanTmp() error {
 	entries, err := os.ReadDir(TmpDir)
 	if err != nil {

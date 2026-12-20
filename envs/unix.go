@@ -15,8 +15,6 @@ var preserveKeys = []string{
 	"HOME",
 	"SHELL",
 	"USER",
-	"SHELL",
-	"USER",
 	"SUDO_USER",
 	"UID",
 	"HOSTNAME",
@@ -46,7 +44,6 @@ func CleanEnv() {
 
 	// Clear and preserve.
 	os.Clearenv()
-	os.Setenv("GIT_SSL_NO_VERIFY", "true")
 	for key, value := range preservedEnvs {
 		os.Setenv(key, value)
 	}
