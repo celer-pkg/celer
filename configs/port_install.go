@@ -1379,7 +1379,7 @@ func (p Port) stagingDepsFiles(preparedRecord map[string]bool, stagingRoot strin
 		}
 
 		// doInstallFromPackage strips the "<host>-dev/" prefix; dest must already
-		// be stagingRoot/<host>-dev so PATH (tmp/staging-xxx/<host>-dev/bin) finds tools.
+		// be stagingRoot/<host>-dev so PATH (tmp/celer/staging-xxx/<host>-dev/bin) finds tools.
 		destDir := filepath.Join(stagingRoot, p.ctx.Platform().GetHostName()+"-dev")
 		if err := port.doInstallFromPackageWithLinks(destDir); err != nil {
 			return err

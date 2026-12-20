@@ -58,8 +58,8 @@ pass `params.CELER_PLATFORM` into `agent { label ... }` and label agents `celer-
 ## Pinning the celer binary
 
 `--export-dag` stores the exporting binary as `clients/celer-<arch>-<os>-<version>`;
-`--apply-dag` restores it to `<workspace>/tmp/files-*` and `exec` it, so the `celer` on `PATH`
-only bootstraps. Nothing lands in the workspace root and `tmp/files-*` can be deleted freely.
+`--apply-dag` restores it to `<workspace>/tmp/celer/files-*` and `exec` it, so the `celer` on `PATH`
+only bootstraps. Nothing lands in the workspace root and `tmp/celer/files-*` can be deleted freely.
 
 Offline or `CELER_PKGCACHE_READONLY=true` stores nothing.
 
