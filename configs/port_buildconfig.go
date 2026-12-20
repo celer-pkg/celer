@@ -5,6 +5,7 @@ import (
 	"hash/fnv"
 	"path/filepath"
 	"runtime"
+	"strings"
 
 	"github.com/celer-pkg/celer/buildsystems"
 	"github.com/celer-pkg/celer/internal/dirs"
@@ -103,6 +104,24 @@ func (p *Port) initBuildConfig(nameVersion string) error {
 			return err
 		}
 		p.MatchedConfig = matchedConfig
+
+		// Prebuilt ports can provide different source archives per architecture.
+		// Name the source directory by the target system/processor so different
+		// architectures do not share the same source tree.
+		if matchedConfig != nil && matchedConfig.BuildSystem == "prebuilt" {
+			targetHost := hostName
+			if !p.DevDep && !p.HostDep {
+				toolchain := p.ctx.Platform().GetToolchain()
+				targetHost = toolchain.GetSystemProcessor() + "-" + strings.ToLower(toolchain.GetSystemName())
+			}
+
+			repoDir := filepath.Join(dirs.WorkspaceDir, "buildtrees", nameVersion, "src-"+targetHost)
+			matchedConfig.PortConfig.RepoDir = repoDir
+			matchedConfig.PortConfig.SrcDir = repoDir
+			if p.Package.SrcDir != "" {
+				matchedConfig.PortConfig.SrcDir = filepath.Join(repoDir, p.Package.SrcDir)
+			}
+		}
 
 		// Register common fixed variables.
 		p.registerExprVars(matchedConfig)
