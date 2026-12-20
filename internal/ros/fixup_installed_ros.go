@@ -9,7 +9,7 @@ import (
 )
 
 // FixupInstalledROS rewrites the ROS/ament/colcon artifacts that bake the
-// transient staging path (tmp/staging-.../release) into the installed tree,
+// transient staging path (tmp/celer/staging-.../release) into the installed tree,
 // so the package stays relocatable and reusable from pkgcache.
 func FixupInstalledROS(packageDir, workspaceDir string) error {
 	// No installed tree (e.g. a nobuild port) means nothing to fix up.

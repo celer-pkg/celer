@@ -478,7 +478,7 @@ func (b *BuildConfig) appendIncludeDir(includeDir string) {
 		cxxflags := strings.Fields(os.Getenv("CXXFLAGS"))
 		cppflags := strings.Fields(os.Getenv("CPPFLAGS"))
 
-		// Check if this is a dependency include dir (tmp/staging-xxx/include) - if so, prepend it.
+		// Check if this is a dependency include dir (tmp/celer/staging-xxx/include) - if so, prepend it.
 		targetDir := filepath.Join(b.PortConfig.StagingDir, b.PortConfig.LibraryDir)
 		isDepsIncludeDir := strings.Contains(includeDir, targetDir)
 
@@ -603,7 +603,7 @@ func (b *BuildConfig) appendLibDir(libDir string) {
 		// -Wl,-rpath-link, used to specify the directory that libraries looking for indirectly.
 		rpathlinkFlag := "-Wl,-rpath-link," + libDir
 
-		// Check if this is a dependency lib dir (tmp/staging-xxx/lib) - if so, prepend it.
+		// Check if this is a dependency lib dir (tmp/celer/staging-xxx/lib) - if so, prepend it.
 		targetDir := filepath.Join(b.PortConfig.StagingDir, b.PortConfig.LibraryDir)
 		isDepsLibDir := strings.Contains(libDir, targetDir)
 
