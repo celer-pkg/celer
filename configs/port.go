@@ -501,7 +501,12 @@ func (p Port) IsHostSupported() bool {
 		return true
 	}
 
-	return runtime.GOOS == "linux" || runtime.GOOS == "darwin"
+	if runtime.GOOS == "linux" || runtime.GOOS == "darwin" {
+		return true
+	}
+
+	// A build_tool port that declares a matching host build config can still be built natively.
+	return p.MatchedConfig != nil && p.MatchedConfig.BuildSystem != "nobuild"
 }
 
 func (p Port) validate() error {

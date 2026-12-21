@@ -116,13 +116,12 @@ func (p *Port) Install(options InstallOptions) (fromWhere string, retErr error) 
 
 	// If preinstalled and not with "--force/-f", report and return.
 	if installed && !options.Force {
-		installedDir := expr.If(p.DevDep || p.HostDep,
-			filepath.Join(dirs.InstalledDir, p.ctx.Platform().GetHostName()+"-dev"),
-			filepath.Join(dirs.InstalledDir,
-				p.ctx.Platform().GetName()+"@"+p.ctx.Project().GetName()+"@"+p.ctx.BuildType()),
-		)
-
 		if p.IsHostSupported() {
+			installedDir := expr.If(p.DevDep || p.HostDep,
+				filepath.Join(dirs.InstalledDir, p.ctx.Platform().GetHostName()+"-dev"),
+				filepath.Join(dirs.InstalledDir,
+					p.ctx.Platform().GetName()+"@"+p.ctx.Project().GetName()+"@"+p.ctx.BuildType()),
+			)
 			logger.PrintPass("package: %s", p.NameVersion())
 			logger.PrintHint("Location: %s", installedDir)
 		}
@@ -1374,6 +1373,10 @@ func (p Port) stagingDepsFiles(preparedRecord map[string]bool, stagingRoot strin
 		// doInstallFromPackage strips the "<host>-dev/" prefix; dest must already
 		// be stagingRoot/<host>-dev so PATH (tmp/celer/staging-xxx/<host>-dev/bin) finds tools.
 		destDir := filepath.Join(stagingRoot, p.ctx.Platform().GetHostName()+"-dev")
+		if port.MatchedConfig.BuildSystem != "nobuild" && !fileio.PathExists(port.PackageDir) {
+			logger.PrintWarning("dependency %s has no package dir %s, staging it will be skipped",
+				port.NameVersion(), port.PackageDir)
+		}
 		if err := port.doInstallFromPackageWithLinks(destDir); err != nil {
 			return err
 		}
