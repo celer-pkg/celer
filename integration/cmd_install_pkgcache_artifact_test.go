@@ -211,22 +211,22 @@ func TestInstall_PkgCache_Prebuilt_Success(t *testing.T) {
 		t.Fatalf("prebuilt repo should be cached with toolchain-prefixed key %q, got entries: %v", expectedKey, entries)
 	}
 
-	// Totally remove port (including src), then reinstall: the prebuilt repo
-	// should be restored from the repo cache.
+	// Totally remove port and source, then reinstall: the prebuilt repo should
+	// be restored from the repo cache. Prebuilt sources are not auto-deleted.
 	var removeOptions = configs.RemoveOptions{
 		Purge:      true,
 		Recursive:  true,
 		BuildCache: true,
 	}
 	check(t, port.Remove(removeOptions))
-	check(t, port.MatchedConfig.Clean())
+	check(t, os.RemoveAll(port.MatchedConfig.PortConfig.RepoDir))
 
-	if _, err := port.Install(options); err != nil {
-		t.Fatal(err)
-	}
+	_, err = port.Install(options)
+	check(t, err)
 
 	// Clean up.
 	check(t, port.Remove(removeOptions))
+	check(t, os.RemoveAll(port.MatchedConfig.PortConfig.RepoDir))
 }
 
 func TestInstall_PkgCache_DirNotDefined_ShouldSkipStoreCache(t *testing.T) {

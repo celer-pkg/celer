@@ -668,13 +668,6 @@ func (p *Port) installFromSource(options InstallOptions) error {
 		return err
 	}
 
-	// Different platform prebuilt libraries share the same "src" directory.
-	// If the directory is not removed after installation, switching to another
-	// platform will not overwrite the source files with the new platform's prebuilt library.
-	if p.MatchedConfig.BuildSystem == "prebuilt" {
-		defer os.RemoveAll(filepath.Dir(p.MatchedConfig.PortConfig.RepoDir))
-	}
-
 	return p.writeTraceFile("source")
 }
 
