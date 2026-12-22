@@ -69,6 +69,9 @@ func (c *Celer) GenerateToolchainFile() error {
 	fmt.Fprintf(&builder, "list(APPEND CMAKE_PREFIX_PATH \"${INSTALLED_DIR}/lib/cmake\")\n")
 	fmt.Fprintf(&builder, "list(APPEND CMAKE_PREFIX_PATH \"${INSTALLED_DIR}/share/cmake\")\n")
 
+	// Keep target-architecture executables out of host program lookups.
+	c.writeCrossCompileProgramPaths(&builder)
+
 	// Write pkg-config configuration.
 	c.writePkgConfig(&builder)
 
@@ -125,6 +128,17 @@ func (c *Celer) GenerateToolchainFile() error {
 	}
 
 	return nil
+}
+
+// writeCrossCompileProgramPaths ignore target-staging executables for host programs.
+func (c *Celer) writeCrossCompileProgramPaths(builder *strings.Builder) {
+	fmt.Fprintf(builder, "\n# Ignore target-staging executables for host programs.\n")
+	fmt.Fprintf(builder, "list(APPEND CMAKE_IGNORE_PATH\n")
+	fmt.Fprintf(builder, "  \"${INSTALLED_DIR}/bin\"\n")
+	fmt.Fprintf(builder, "  \"${INSTALLED_DIR}/sbin\"\n")
+	fmt.Fprintf(builder, "  \"${INSTALLED_DIR}/libexec\"\n")
+	fmt.Fprintf(builder, ")\n")
+	fmt.Fprintf(builder, "list(APPEND CMAKE_PROGRAM_PATH \"${INSTALLED_DEV_DIR}/bin\")\n")
 }
 
 // preExposeInstalledDir Make sure installedDir has higher priority than SYSROOT

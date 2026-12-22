@@ -53,7 +53,8 @@ func Import(celer *configs.Celer, dagPath string) (*DagInfo, error) {
 				celer.Version(), dag.CelerVersion, err)
 		}
 	} else {
-		logger.PrintInfo("celer binary is at the schedule's revision '%s'", dag.CelerVersion)
+		logger.PrintInfo("Schedule revisions from %s:", dagPath)
+		logger.PrintInfo("[%-5s] -> %s", "celer", dag.CelerVersion)
 	}
 
 	// Make sure that all scheduled jobs use the same revision of the conf repo and ports repo.
@@ -214,7 +215,7 @@ func switchToPinnedCeler(celer *configs.Celer, dag *Dag) error {
 		return fmt.Errorf("failed to restore celer %s from pkgcache -> %w", dag.CelerVersion, err)
 	}
 
-	logger.PrintHint("restored celer %s, taking over with '%s'", dag.CelerVersion, binaryPath)
+	logger.PrintHint("[%-5s] -> %s (restored from pkgcache, taking over with '%s')", "celer", dag.CelerVersion, binaryPath)
 	return reExecSelf(binaryPath)
 }
 
