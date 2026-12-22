@@ -147,8 +147,8 @@ func (p *Port) shortDevBuildFolder(longFolder, nameVersion, hostName string) str
 
 	hash := fnv.New32a()
 	fmt.Fprintf(hash, "%s\x00%s", nameVersion, hostName)
-	tag := fmt.Sprintf("%05x", hash.Sum32()&0xfffff)
-	return filepath.Join(nameVersion, tag+"-d")
+	tag := fmt.Sprintf("%06x", hash.Sum32()&0xfffff)
+	return tag + "-d"
 }
 
 func (p *Port) shortBuildFolder(longFolder, nameVersion, platformName, projectName, buildType string) string {
@@ -157,14 +157,8 @@ func (p *Port) shortBuildFolder(longFolder, nameVersion, platformName, projectNa
 	}
 
 	hash := fnv.New32a()
-	fmt.Fprintf(hash, "%s\x00%s\x00%s", platformName, projectName, buildType)
+	fmt.Fprintf(hash, "%s\x00%s\x00%s\x00%s", nameVersion, platformName, projectName, buildType)
 	tag := fmt.Sprintf("%06x", hash.Sum32()&0xffffff)
 	bt := expr.If(buildType == "", "r", buildType[:1])
-
-	// Prefer keeping platform in the folder name when it still fits.
-	withPlatform := filepath.Join(nameVersion, fmt.Sprintf("%s-%s-%s", platformName, tag, bt))
-	if p.windowsBuildDirFits(withPlatform, windowsShortBuildObjReserve) {
-		return withPlatform
-	}
-	return filepath.Join(nameVersion, fmt.Sprintf("%s-%s", tag, bt))
+	return fmt.Sprintf("%s-%s", tag, bt)
 }

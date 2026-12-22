@@ -268,7 +268,8 @@ func (u *UpdateCmd) Completion(cmd *cobra.Command, args []string, toComplete str
 		}
 
 		for _, entity := range entities {
-			if entity.IsDir() && strings.HasPrefix(entity.Name(), toComplete) {
+			// Skip hash-named build folders created by short_build_folder.
+			if entity.IsDir() && strings.Contains(entity.Name(), "@") && strings.HasPrefix(entity.Name(), toComplete) {
 				suggestions = append(suggestions, entity.Name())
 			}
 		}

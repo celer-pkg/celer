@@ -122,22 +122,12 @@ func (c *CleanCmd) clean(targets ...string) error {
 		if strings.Contains(target, "@") {
 			// Init port.
 			var port configs.Port
-			port.DevDep = false
+			port.DevDep = c.Dev
 			if err := port.Init(c.Celer, target); err != nil {
 				return err
 			}
-
-			if c.Dev {
-				// Clean dev build cache.
-				port.DevDep = true
-				if err := c.doClean(port); err != nil {
-					return err
-				}
-			} else {
-				// Clean current platform build cache.
-				if err := c.doClean(port); err != nil {
-					return err
-				}
+			if err := c.doClean(port); err != nil {
+				return err
 			}
 
 			// Clean source.
@@ -151,22 +141,17 @@ func (c *CleanCmd) clean(targets ...string) error {
 			}
 
 			for _, nameVersion := range project.Ports {
-				// Init port.
 				var port configs.Port
-				port.DevDep = false
-				if err := port.Init(c.Celer, nameVersion); err != nil {
-					return err
-				}
-
-				// Clean current platform build cache.
-				if err := c.doClean(port); err != nil {
-					return err
-				}
-
-				// Clean dev build cache.
-				port.DevDep = true
-				if err := c.doClean(port); err != nil {
-					return err
+				// Clean current platform build cache and dev build cache.
+				// Re-init per mode so BuildDir resolves to the right folder.
+				for _, dev := range []bool{false, true} {
+					port = configs.Port{DevDep: dev}
+					if err := port.Init(c.Celer, nameVersion); err != nil {
+						return err
+					}
+					if err := c.doClean(port); err != nil {
+						return err
+					}
 				}
 
 				// Clean repo.
@@ -196,6 +181,15 @@ func (c *CleanCmd) CleanAll() error {
 	for _, entity := range entities {
 		nameVersion := entity.Name()
 		buildDir := filepath.Join(dirs.BuildtreesDir, entity.Name())
+
+		// nameVersion without '@' should be a short_build_folder.
+		if !strings.Contains(nameVersion, "@") {
+			if err := os.RemoveAll(buildDir); err != nil {
+				return err
+			}
+			continue
+		}
+
 		entities, err := os.ReadDir(buildDir)
 		if err != nil {
 			return err
@@ -239,16 +233,8 @@ func (c *CleanCmd) doClean(port configs.Port) error {
 
 	// Remove build cache for dev build or platform build.
 	matchedConfig := port.MatchedConfig
-	if port.DevDep || port.HostDep {
-		rootDir := filepath.Dir(matchedConfig.PortConfig.BuildDir)
-		devBuildDir := filepath.Join(rootDir, matchedConfig.PortConfig.HostName+"-dev")
-		if err := os.RemoveAll(devBuildDir); err != nil {
-			return err
-		}
-	} else {
-		if err := os.RemoveAll(matchedConfig.PortConfig.BuildDir); err != nil {
-			return err
-		}
+	if err := os.RemoveAll(matchedConfig.PortConfig.BuildDir); err != nil {
+		return err
 	}
 
 	// Remove build logs current platform build.

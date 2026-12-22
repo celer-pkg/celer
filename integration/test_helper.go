@@ -305,13 +305,22 @@ func preserveWorkspaceArtifacts(t *testing.T) {
 		copyToArtifacts(t, src, filepath.Join(artifactDir, name))
 	}
 
-	// Build logs live in buildtrees/<name@version>/<...>.log and hold the
-	// output of the failing configure/build/install command.
-	logs, err := filepath.Glob(filepath.Join(dirs.BuildtreesDir, "*", "*.log"))
+	// Build logs live next to the build folder, e.g.
+	// buildtrees/<name@version>/<...>.log or buildtrees/<hash>-<suffix>.log,
+	// and hold the output of the failing configure/build/install command.
+	logs, err := filepath.Glob(filepath.Join(dirs.BuildtreesDir, "*.log"))
 	if err != nil {
 		t.Logf("failed to list build logs -> %v", err)
 		return
 	}
+
+	nestedLogs, err := filepath.Glob(filepath.Join(dirs.BuildtreesDir, "*", "*.log"))
+	if err != nil {
+		t.Logf("failed to list build logs -> %v", err)
+		return
+	}
+
+	logs = append(logs, nestedLogs...)
 	for _, logPath := range logs {
 		rel, err := filepath.Rel(dirs.BuildtreesDir, logPath)
 		if err != nil {
