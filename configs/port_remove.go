@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"github.com/celer-pkg/celer/internal/dirs"
-	"github.com/celer-pkg/celer/internal/expr"
 	"github.com/celer-pkg/celer/internal/fileio"
 	"github.com/celer-pkg/celer/internal/logger"
 )
@@ -245,9 +244,8 @@ func (p Port) removeFiles(path string) error {
 }
 
 func (p Port) RemoveLogs() error {
-	libraryDir := fmt.Sprintf("%s-%s-%s", p.ctx.Platform().GetName(), p.ctx.Project().GetName(), p.ctx.BuildType())
-	logPathPrefix := filepath.Join(p.NameVersion(), expr.If(p.DevDep || p.HostDep, p.ctx.Platform().GetHostName()+"-dev", libraryDir))
-	matches, err := filepath.Glob(filepath.Join(dirs.BuildtreesDir, logPathPrefix+"-*.log"))
+	buildDir := p.MatchedConfig.PortConfig.BuildDir
+	matches, err := filepath.Glob(filepath.Join(filepath.Dir(buildDir), filepath.Base(buildDir)+"-*.log"))
 	if err != nil {
 		return fmt.Errorf("glob syntax error -> %w", err)
 	}
