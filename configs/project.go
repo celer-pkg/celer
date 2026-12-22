@@ -66,8 +66,6 @@ func CleanProjectName(name string) (string, error) {
 }
 
 func (p *Project) Init(ctx context.Context, projectName string) error {
-	p.ctx = ctx
-
 	projectName, err := CleanProjectName(projectName)
 	if err != nil {
 		return err
@@ -84,26 +82,31 @@ func (p *Project) Init(ctx context.Context, projectName string) error {
 	if err != nil {
 		return err
 	}
-	if err := toml.Unmarshal(bytes, p); err != nil {
+
+	// Decode into a fresh Project so fields omitted by this file don't retain
+	// values from a previously loaded project.
+	project := Project{ctx: ctx}
+	if err := toml.Unmarshal(bytes, &project); err != nil {
 		return fmt.Errorf("failed to read %s -> %w", projectPath, err)
 	}
 
 	// Normalize the default platform name.
-	p.TargetPlatform = strings.TrimSpace(p.TargetPlatform)
+	project.TargetPlatform = strings.TrimSpace(project.TargetPlatform)
 
 	// ports_baseline is mandatory.
-	p.PortsBaseline = strings.TrimSpace(p.PortsBaseline)
-	if p.PortsBaseline == "" {
+	project.PortsBaseline = strings.TrimSpace(project.PortsBaseline)
+	if project.PortsBaseline == "" {
 		return fmt.Errorf("no 'ports_baseline' is defined in %s, it's used to pin the ports repo with a commit hash or a branch", projectPath)
 	}
 
 	// Default build_type.
-	if p.BuildType == "" {
-		p.BuildType = "Release"
+	if project.BuildType == "" {
+		project.BuildType = "Release"
 	}
 
 	// Set values of internal fields.
-	p.Name = projectName
+	project.Name = projectName
+	*p = project
 	return nil
 }
 
