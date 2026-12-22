@@ -40,16 +40,20 @@ func (p *Platform) Init(platformName string) error {
 	if !fileio.PathExists(platformPath) {
 		return fmt.Errorf("%w: %s", errors.ErrPlatformNotExist, platformName)
 	}
-	p.Name = platformName
 
 	// Read conf/celer.toml
 	bytes, err := os.ReadFile(platformPath)
 	if err != nil {
 		return err
 	}
-	if err := toml.Unmarshal(bytes, p); err != nil {
+
+	// Decode into a fresh Platform so fields omitted by this file don't retain
+	// values from a previously loaded platform.
+	platform := Platform{ctx: p.ctx, Name: platformName}
+	if err := toml.Unmarshal(bytes, &platform); err != nil {
 		return fmt.Errorf("failed to read %s -> %w", platformPath, err)
 	}
+	*p = platform
 
 	exrVars := p.ctx.ExprVars()
 	if p.Toolchain != nil {
