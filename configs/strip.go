@@ -45,16 +45,22 @@ var stripSkipFolders = []string{
 // Dropped:
 //   - Static libraries, headers, CMake/pkg-config metadata, PDBs, and related build trees
 //
-// Requires toolchain.strip. On Windows, use a PE-capable tool such as llvm-strip.
+// If toolchain.strip is not configured, binaries are copied without stripping.
+// On Windows, use a PE-capable tool such as llvm-strip.
 func (c *Celer) Strip() error {
-	stripTool, err := c.resolveStripTool()
-	if err != nil {
-		return err
-	}
-
 	installedDir := c.InstalledDir()
 	if !fileio.PathExists(installedDir) {
 		return fmt.Errorf("installed directory does not exist: %s", installedDir)
+	}
+
+	stripTool, configured := c.resolveStripTool()
+	if stripTool == "" {
+		toolchain := c.Platform().GetToolchain()
+		if configured {
+			logger.PrintWarning("Strip tool %q not found under %q; copying binaries without stripping.", strings.TrimSpace(toolchain.GetSTRIP()), toolchain.GetAbsDir())
+		} else {
+			logger.PrintInfo("Strip tool is not configured for %q; copying binaries without stripping.", c.Platform().GetName())
+		}
 	}
 
 	strippedDir := filepath.Join(dirs.WorkspaceDir, "stripped", c.LibraryFolder())
@@ -103,28 +109,39 @@ func (c *Celer) Strip() error {
 			return nil
 		}
 
-		if fileio.IsStrippableBinary(path) {
-			if _, err := cmd.NewExecutor("", stripTool, "-o", destPath, path).ExecuteOutput(); err != nil {
-				return fmt.Errorf("failed to strip %s -> %w", path, err)
+		if stripTool != "" && fileio.IsStrippableBinary(path) {
+			output, err := cmd.NewExecutor("", stripTool, "-o", destPath, path).ExecuteOutput()
+			if err != nil {
+				// Keep the file unstripped instead of failing the whole tree.
+				logger.PrintWarning("failed to strip %s, copying it unchanged.\n%s\n%v", path, output, err)
+				if rmErr := os.Remove(destPath); rmErr != nil && !os.IsNotExist(rmErr) {
+					return rmErr
+				}
+			} else {
+				printStripLog("strip -> lib|bin", relPath)
+				return nil
 			}
-			printStripLog("strip -> lib/bin", relPath)
-		} else {
-			// Configs, shell scripts, and other runtime data.
-			if err := fileio.CopyFile(path, destPath); err != nil {
-				return fmt.Errorf("failed to copy %s -> %w", path, err)
-			}
-			printStripLog("strip -> copy", relPath)
 		}
+
+		// Do copy when no strip tool was found, the file is not a strippable
+		// binary (configs, shell scripts, firmware images, etc.), or stripping
+		// it failed.
+		if err := fileio.CopyFile(path, destPath); err != nil {
+			return fmt.Errorf("failed to copy %s -> %w", path, err)
+		}
+		printStripLog("strip -> copy", relPath)
+
 		return nil
 	})
 }
 
-// resolveStripTool returns the absolute path of the configured strip tool.
-func (c *Celer) resolveStripTool() (string, error) {
+// resolveStripTool returns the absolute path of the configured strip tool and
+// whether one was configured at all.
+func (c *Celer) resolveStripTool() (string, bool) {
 	toolchain := c.Platform().GetToolchain()
 	stripBin := strings.TrimSpace(toolchain.GetSTRIP())
 	if stripBin == "" {
-		return "", fmt.Errorf("strip is not configured in %s", c.Platform().GetName())
+		return "", false
 	}
 
 	candidates := []string{stripBin}
@@ -135,20 +152,25 @@ func (c *Celer) resolveStripTool() (string, error) {
 	absDir := toolchain.GetAbsDir()
 	for _, name := range candidates {
 		if filepath.IsAbs(name) {
-			if fileio.PathExists(name) {
-				return name, nil
+			if isStripToolFile(name) {
+				return name, true
 			}
 			continue
 		}
 		if absDir != "" {
 			joined := filepath.Join(absDir, name)
-			if fileio.PathExists(joined) {
-				return joined, nil
+			if isStripToolFile(joined) {
+				return joined, true
 			}
 		}
 	}
 
-	return "", fmt.Errorf("strip tool not found: %s (toolchain dir: %s)", stripBin, absDir)
+	return "", true
+}
+
+func isStripToolFile(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && !info.IsDir()
 }
 
 func printStripLog(op, relPath string) {
