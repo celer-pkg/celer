@@ -76,8 +76,12 @@ func PrintInline(colorFmt *Style, format string, args ...any) {
 
 	// Erase any leftover from a previously longer in-progress line，
 	// only emit it on a real terminal.
-	if term.IsTerminal(int(os.Stdout.Fd())) {
+	if isTerminal() {
 		content += "\033[K"
+	} else {
+		// Non-terminal logs need complete lines so line-based viewers such as
+		// Jenkins can render ANSI styles as output is streamed.
+		newline = true
 	}
 	if newline {
 		content += "\n"

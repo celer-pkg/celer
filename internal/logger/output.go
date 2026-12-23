@@ -18,17 +18,26 @@ var (
 	inProgressLine bool
 )
 
+// isTerminal reports whether stdout is an interactive terminal. Inline progress
+// output (carriage-return overwrites) only makes sense there: in a non-terminal
+// log such as Jenkins's, '\r' hides line breaks from line-based log viewers until
+// the page is reloaded, so ANSI styles don't render live.
+func isTerminal() bool {
+	return term.IsTerminal(int(os.Stdout.Fd()))
+}
+
 // writeStdout writes one logical chunk to stdout under outputMutex.
 func writeStdout(style *Style, content string, inline bool) {
 	outputMutex.Lock()
 	defer outputMutex.Unlock()
 
-	if !inline && inProgressLine && term.IsTerminal(int(os.Stdout.Fd())) {
+	tty := isTerminal()
+	if !inline && inProgressLine && tty {
 		os.Stdout.WriteString("\r\033[K")
 	}
-	if inline {
+	if inline && tty {
 		os.Stdout.WriteString("\r")
 	}
 	os.Stdout.WriteString(style.Apply(content))
-	inProgressLine = !strings.HasSuffix(content, "\n")
+	inProgressLine = tty && !strings.HasSuffix(content, "\n")
 }
