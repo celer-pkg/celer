@@ -78,7 +78,9 @@ func (t *Task) Start(dest string, fn func() error) error {
 func (t *Task) Run(detail string, fn func() error) error {
 	t.Progress(detail)
 	if err := fn(); err != nil {
-		PrintInline(Hint, "\n")
+		if isTerminal() {
+			PrintInline(Hint, "\n")
+		}
 		return err
 	}
 	t.Completed(detail)
@@ -87,7 +89,11 @@ func (t *Task) Run(detail string, fn func() error) error {
 
 // Progress updates the in-progress line with detail (e.g. a transfer bar).
 func (t *Task) Progress(detail string) {
-	PrintInline(Hint, "%s", t.format(false, detail))
+	if isTerminal() {
+		PrintInline(Hint, "%s", t.format(false, detail))
+	} else {
+		Printf(Hint, "%s\n", t.format(false, detail))
+	}
 }
 
 // Completed prints the success line and ends the current in-progress line.
