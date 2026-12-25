@@ -124,6 +124,85 @@ func TestRuntimePackageFilesFiltersThirdPartyBin(t *testing.T) {
 	}
 }
 
+func TestInstallPackageFilesNoInstall(t *testing.T) {
+	pkgDir := filepath.Join(t.TempDir(), "packages", "demo")
+	if err := os.MkdirAll(filepath.Join(pkgDir, "include"), os.ModePerm); err != nil {
+		t.Fatalf("failed to create package dir -> %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(pkgDir, "include", "demo.h"), []byte("// demo\n"), 0o644); err != nil {
+		t.Fatalf("failed to write package file -> %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(pkgDir, "abc.meta"), []byte("meta"), 0o644); err != nil {
+		t.Fatalf("failed to write meta file -> %v", err)
+	}
+
+	metaFile := filepath.Join(t.TempDir(), "metas", "demo.meta")
+	port := Port{
+		Package:    Package{NoInstall: true},
+		PackageDir: pkgDir,
+		metaFile:   metaFile,
+	}
+
+	installedDir := filepath.Join(t.TempDir(), "installed")
+	if err := port.installPackageFiles(installedDir, false); err != nil {
+		t.Fatalf("installPackageFiles() error = %v", err)
+	}
+
+	gotMeta, err := os.ReadFile(metaFile)
+	if err != nil {
+		t.Fatalf("meta file was not published for no_install port -> %v", err)
+	}
+	if string(gotMeta) != "meta" {
+		t.Fatalf("meta file content = %q, want %q", gotMeta, "meta")
+	}
+	if fileio.PathExists(filepath.Join(installedDir, "include", "demo.h")) {
+		t.Fatal("no_install port must not copy package files into installed dir")
+	}
+
+	stagingDir := filepath.Join(t.TempDir(), "staging")
+	if err := port.installPackageFiles(stagingDir, true); err != nil {
+		t.Fatalf("installPackageFiles(useLinks) error = %v", err)
+	}
+	if fileio.PathExists(stagingDir) {
+		t.Fatal("no_install port must not stage package files")
+	}
+}
+
+func TestWriteTraceFileNoInstallIsEmpty(t *testing.T) {
+	pkgDir := filepath.Join(t.TempDir(), "packages", "demo")
+	if err := os.MkdirAll(filepath.Join(pkgDir, "include"), os.ModePerm); err != nil {
+		t.Fatalf("failed to create package dir -> %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(pkgDir, "include", "demo.h"), []byte("// demo\n"), 0o644); err != nil {
+		t.Fatalf("failed to write package file -> %v", err)
+	}
+
+	traceFile := filepath.Join(t.TempDir(), "traces", "demo.trace")
+	port := Port{
+		Name:       "demo",
+		Version:    "1.0",
+		Package:    Package{NoInstall: true},
+		PackageDir: pkgDir,
+		traceFile:  traceFile,
+		ctx:        fakeContext{buildType: "release"},
+		MatchedConfig: &buildsystems.BuildConfig{
+			BuildSystem: "cmake",
+		},
+	}
+
+	if err := port.writeTraceFile("source"); err != nil {
+		t.Fatalf("writeTraceFile() error = %v", err)
+	}
+
+	data, err := os.ReadFile(traceFile)
+	if err != nil {
+		t.Fatalf("trace file was not written -> %v", err)
+	}
+	if len(data) != 0 {
+		t.Fatalf("trace file for no_install port = %q, want empty", data)
+	}
+}
+
 func TestDeployExcludes(t *testing.T) {
 	port := Port{Name: "app", Version: "1.0", ctx: fakeContext{ports: []string{"app@1.0"}}}
 	if got := port.deployExcludes(); got != nil {
