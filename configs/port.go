@@ -59,6 +59,7 @@ type Package struct {
 	IgnoreSubmodule bool   `toml:"ignore_submodule,omitempty"`
 	IgnoreLFS       bool   `toml:"ignore_lfs,omitempty"`
 	BuildTool       bool   `toml:"build_tool,omitempty"`
+	NoInstall       bool   `toml:"no_install,omitempty"`
 }
 
 type Port struct {

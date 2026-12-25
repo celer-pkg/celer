@@ -13,6 +13,7 @@ Let's look at an example port.toml file: **ports/glog/0.6.0/port.toml**:
   archive             = ""                    # optional field, only works when url is not a git repo url.
   src_dir             = "xxx"                 # optional field
   build_tool          = true|false            # optional field
+  no_install          = true|false            # optional field, skip installing package files (provided by the board)
   checksum            = ""                    # required for download urls (sha-256 of the archive); optional for git urls (commit hash)
   depth               = 0                     # optional field, git shallow clone depth; only effective when ref is a branch/tag
 
@@ -78,6 +79,7 @@ The following are fields and their descriptions:
 | archive | Optional, only works when url is not a git url. Used to rename downloaded archive file. |
 | src_dir | Optional, used to specify where **configure** or **CMakeLists.txt** is located. |
 | build_tool | Optional. Set to `true` for build-time tools (e.g. m4, automake, libtool, autoconf): always built natively, install path has no platform/project/buildType hierarchical directory segments, and only built on Linux/Darwin. |
+| no_install | Optional. Set to `true` when the library is already provided by the board: package files are not installed or deployed; only the port is used as a build dependency. |
 | checksum | Download links: required sha-256 of the archive. Git urls: optional commit hash. With a checksum, install restores from pkgcache instead of cloning and building, falling back on a cache miss. |
 | depth | Optional. Git shallow clone depth, saves bandwidth. **Only effective when ref is a branch or tag**; ignored when ref is a commit hash (the target commit may live on any branch, so all refs must be fetched to guarantee reachability). |
 | ignore_lfs | Optional. Skip Git LFS downloads during git clone by setting `GIT_LFS_SKIP_SMUDGE=1`; LFS-tracked files are left as pointer files instead of being fetched. |
