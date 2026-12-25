@@ -1,6 +1,7 @@
 package fileio
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -582,11 +583,16 @@ func IsELFFile(path string) bool {
 	}
 	defer f.Close()
 
-	var magic [4]byte
-	if _, err := f.Read(magic[:]); err != nil {
+	info, err := f.Stat()
+	if err != nil || !info.Mode().IsRegular() {
 		return false
 	}
-	return magic[0] == 0x7f && magic[1] == 'E' && magic[2] == 'L' && magic[3] == 'F'
+
+	var magic [4]byte
+	if _, err := io.ReadFull(f, magic[:]); err != nil {
+		return false
+	}
+	return bytes.Equal(magic[:], []byte{0x7f, 'E', 'L', 'F'})
 }
 
 // IsPEFile reports whether path looks like a Windows PE/COFF image (MZ + PE\0\0).
