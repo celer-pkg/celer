@@ -112,11 +112,11 @@ func (p Port) meta2hash(metaData string) string {
 func (p Port) explainCacheMiss(cache pkgcache.AritifactCache, buildhash string) {
 	cachedMeta, cachedHash, found, err := cache.LatestMeta(p.NameVersion())
 	if err != nil {
-		logger.PrintWarning("failed to read the cached meta of %s -> %s", p.NameVersion(), err)
+		logger.PrintWarning("Failed to read the cached meta of %s -> %s.", p.NameVersion(), err)
 		return
 	}
 	if !found {
-		logger.PrintWarning("no cached build found for %s to compare with", p.NameVersion())
+		logger.PrintWarning("No cached build found for %s to compare with.", p.NameVersion())
 		return
 	}
 	if cachedHash == buildhash {
@@ -125,7 +125,7 @@ func (p Port) explainCacheMiss(cache pkgcache.AritifactCache, buildhash string) 
 
 	localMeta, err := p.BuildMeta()
 	if err != nil {
-		logger.PrintWarning("failed to computer the build meta of %s -> %s", p.NameVersion(), err)
+		logger.PrintWarning("Failed to computer the build meta of %s -> %s.", p.NameVersion(), err)
 		return
 	}
 
@@ -139,7 +139,7 @@ func (p Port) explainCacheMiss(cache pkgcache.AritifactCache, buildhash string) 
 func (p Port) reportMismatch(title, headline, cachedHash, workspaceHash string, left, right []byte) {
 	diff, diffErr := git.SprintDiff(left, right)
 	if diffErr != nil {
-		logger.PrintWarning("failed to diff the build meta of '%s' -> %s", p.NameVersion(), diffErr)
+		logger.PrintWarning("Failed to diff the build meta of '%s' -> %s.", p.NameVersion(), diffErr)
 		return
 	}
 	if diff == "" {
@@ -149,12 +149,12 @@ func (p Port) reportMismatch(title, headline, cachedHash, workspaceHash string, 
 	logPath := p.MatchedConfig.GetLogPath("mismatch")
 	plain, plainErr := git.SprintDiffPlain(left, right)
 	if plainErr != nil {
-		logger.PrintWarning("failed to write mismatch log '%s' -> %s", logPath, plainErr)
+		logger.PrintWarning("Failed to write mismatch log '%s' -> %s.", logPath, plainErr)
 		return
 	}
 
 	if err := os.MkdirAll(filepath.Dir(logPath), os.ModePerm); err != nil {
-		logger.PrintWarning("failed to mkdir log '%s' -> %s", logPath, err)
+		logger.PrintWarning("Failed to mkdir log '%s' -> %s.", logPath, err)
 		return
 	}
 
@@ -166,7 +166,7 @@ func (p Port) reportMismatch(title, headline, cachedHash, workspaceHash string, 
 	content := fmt.Sprintf("# %s\n# cached build hash:    %s\n# workspace build hash: %s\n\n%s\n",
 		title, cachedHash, workspaceHash, mismatchText(headline, plain))
 	plainErr = os.WriteFile(logPath, []byte(content), 0o644)
-	logger.PrintWarning("%s\nDetails: %s", mismatchText(headline, diff), logPath)
+	logger.PrintWarning("%s\nDetails: %s.", mismatchText(headline, diff), logPath)
 }
 
 // BuildMeta returns the text the build hash is computed from.

@@ -60,13 +60,13 @@ func Execute() error {
 	if dirs.HasWorkspace {
 		unlock, locked, err := dirs.AcquireLock()
 		if err != nil {
-			logger.PrintWarning("failed to acquire workspace lock -> %v", err)
+			logger.PrintWarning("Failed to acquire workspace lock -> %v.", err)
 		} else if locked {
 			defer unlock()
 
 			// Clean tmp data from previous crashed runs.
 			if err := dirs.CleanTmp(); err != nil {
-				logger.PrintWarning("failed to clean workspace tmp dir -> %v", err)
+				logger.PrintWarning("Failed to clean workspace tmp dir -> %v.", err)
 			}
 		}
 	}

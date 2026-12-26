@@ -207,7 +207,7 @@ func (c *CleanCmd) CleanAll() error {
 		// Clean the git repo (if the port still exists).
 		var port configs.Port
 		if err := port.Init(c.Celer, nameVersion); err != nil {
-			logger.PrintWarning("skip cleaning '%s' -> %s", nameVersion, err)
+			logger.PrintWarning("Skip cleaning '%s' -> %s.", nameVersion, err)
 			continue
 		}
 		if err := port.MatchedConfig.Clean(); err != nil {

@@ -130,7 +130,7 @@ func (d DownloadConfig) Restore(fileName, sha256 string) (bool, error) {
 	if got, err := fileio.SHA256Sum(tmpDownloaded); err != nil {
 		return false, err
 	} else if got != sha256 {
-		logger.PrintWarning("sha-256 mismatch for '%s':\n    expected: %s\n    received: %s", fileName, sha256, got)
+		logger.PrintWarning("Sha-256 mismatch for '%s':\n    expected: %s\n    received: %s.", fileName, sha256, got)
 		return false, nil
 	}
 
@@ -141,7 +141,7 @@ func (d DownloadConfig) Restore(fileName, sha256 string) (bool, error) {
 		if got, err := fileio.SHA256Sum(tmpDownloaded); err != nil {
 			return false, err
 		} else if got != remoteSha256 {
-			logger.PrintWarning("cached '%s' is corrupted (sha-256 mismatch), re-download from source.", fileName)
+			logger.PrintWarning("Cached '%s' is corrupted (sha-256 mismatch), re-download from source.", fileName)
 			return false, nil
 		}
 	}

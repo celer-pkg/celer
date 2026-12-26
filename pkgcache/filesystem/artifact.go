@@ -73,7 +73,7 @@ func (a ArtifactConfig) Restore(packageDir, nameVersion, buildsystem, buildHash 
 
 	remoteMetaPath, remoteFilePath := a.artifactPaths(nameVersion, buildHash)
 	if !fileio.PathExists(remoteFilePath) {
-		logger.PrintWarning("no cached artifact for %s.", nameVersion)
+		logger.PrintWarning("No cached artifact for %s.", nameVersion)
 		return false, nil // not an error even not exist.
 	}
 
@@ -299,7 +299,7 @@ func removeArtifacts(packageDir string, expired []pkgcache.PruneArtifact) []pkgc
 	var pruned []pkgcache.PrunedArtifact
 	for _, artifact := range expired {
 		if err := os.Remove(filepath.Join(packageDir, artifact.BuildHash+".tar.gz")); err != nil && !errors.Is(err, os.ErrNotExist) {
-			logger.PrintWarning("failed to remove expired artifact '%s' -> %s", artifact.BuildHash, err)
+			logger.PrintWarning("Failed to remove expired artifact '%s' -> %s.", artifact.BuildHash, err)
 			continue
 		}
 		_ = os.Remove(filepath.Join(packageDir, "metas", artifact.BuildHash+".meta"))
