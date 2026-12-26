@@ -5,8 +5,6 @@ import (
 	"os"
 	"slices"
 	"strings"
-
-	"golang.org/x/term"
 )
 
 // colorEnabled reports whether ANSI color codes should be emitted. It is
@@ -28,7 +26,7 @@ func detectColorEnabled() bool {
 	if os.Getenv("TERM") == "dumb" {
 		return false
 	}
-	return term.IsTerminal(int(os.Stdout.Fd()))
+	return isTerminal()
 }
 
 type Style struct {

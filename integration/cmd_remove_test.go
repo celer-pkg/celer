@@ -45,6 +45,7 @@ func TestRemoveCmd_CommandStructure(t *testing.T) {
 		{"recursive", "r", "false"},
 		{"purge", "p", "false"},
 		{"dev", "d", "false"},
+		{"autoremove", "a", "false"},
 	}
 
 	for _, test := range tests {
@@ -68,6 +69,36 @@ func TestRemoveCmd_CommandStructure(t *testing.T) {
 	// Test minimum args requirement
 	if cmd.Args == nil {
 		t.Error("Args validation should be set")
+	}
+}
+
+func TestRemoveCmd_ArgsValidation(t *testing.T) {
+	remove := &removeCmd{}
+	cmd := remove.Command(&configs.Celer{})
+
+	if err := cmd.Args(cmd, []string{}); err == nil {
+		t.Fatal("remove should require at least one package without --autoremove")
+	}
+	if err := cmd.Args(cmd, []string{"boost@1.87.0"}); err != nil {
+		t.Fatalf("remove should accept package args: %v", err)
+	}
+
+	if err := cmd.Flags().Set("autoremove", "true"); err != nil {
+		t.Fatal(err)
+	}
+	if err := cmd.Args(cmd, []string{}); err != nil {
+		t.Fatalf("remove --autoremove should accept no package args: %v", err)
+	}
+	if err := cmd.Args(cmd, []string{"boost@1.87.0"}); err == nil {
+		t.Fatal("remove --autoremove should reject package args")
+	}
+}
+
+func TestRemoveCmd_Execute_AutoRemoveRejectsIncompatibleFlags(t *testing.T) {
+	remove := &removeCmd{}
+	_, err := runCommand(t, remove.Command(nil), "--autoremove", "--recursive")
+	if err == nil || !strings.Contains(err.Error(), "cannot be used with --autoremove") {
+		t.Fatalf("expected incompatible flags error, got: %v", err)
 	}
 }
 
@@ -108,13 +139,13 @@ func TestRemoveCmd_Completion(t *testing.T) {
 			name:             "empty_input",
 			toComplete:       "",
 			expectedPackages: []string{"boost@1.87.0"},
-			expectedFlags:    []string{"--build-cache", "-c", "--recursive", "-r", "--purge", "-p", "--dev", "-d"},
+			expectedFlags:    []string{"--build-cache", "-c", "--recursive", "-r", "--purge", "-p", "--dev", "-d", "--autoremove", "-a"},
 		},
 		{
 			name:             "flag_prefix",
 			toComplete:       "--",
 			expectedPackages: []string{},
-			expectedFlags:    []string{"--build-cache", "--recursive", "--purge", "--dev"},
+			expectedFlags:    []string{"--build-cache", "--recursive", "--purge", "--dev", "--autoremove"},
 		},
 		{
 			name:             "specific_flag",
@@ -246,7 +277,7 @@ func TestRemoveCmd_ValidatePackageNames(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			_, err := remove.ValidatePackageNames(test.packages)
+			_, err := remove.ValidatePorts(test.packages)
 			if test.expectError && err == nil {
 				t.Errorf("Expected error for %s, got nil", test.description)
 			}
@@ -264,7 +295,7 @@ func TestRemoveCmd_NormalizePackageNames_PowerShellEscaped(t *testing.T) {
 	remove := &removeCmd{}
 	input := []string{"boost`@1.87.0", "  openssl@3.5.0  "}
 
-	normalized, err := remove.ValidatePackageNames(input)
+	normalized, err := remove.ValidatePorts(input)
 	if err != nil {
 		t.Fatalf("expected normalized package names, got error: %v", err)
 	}
