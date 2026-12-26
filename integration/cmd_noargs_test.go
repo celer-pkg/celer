@@ -14,12 +14,6 @@ func TestNoArgsCommands_Validation(t *testing.T) {
 		build func() *cobra.Command
 	}{
 		{
-			name: "autoremove",
-			build: func() *cobra.Command {
-				return (&autoremoveCmd{}).Command(configs.NewCeler())
-			},
-		},
-		{
 			name: "configure",
 			build: func() *cobra.Command {
 				return (&configureCmd{}).Command(configs.NewCeler())

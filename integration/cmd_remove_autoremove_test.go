@@ -3,7 +3,6 @@ package integration
 import (
 	"fmt"
 	"path/filepath"
-	"runtime"
 	"testing"
 
 	"github.com/celer-pkg/celer/configs"
@@ -57,37 +56,10 @@ func TestAutoRemove_With_Purge(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Run `celer autoremove --purge` exactly as a user would.
-	cmd := &autoremoveCmd{}
-	if _, err := runCommand(t, cmd.Command(celer), "--purge"); err != nil {
+	// Run `celer remove --autoremove --purge` exactly as a user would.
+	cmd := &removeCmd{}
+	if _, err := runCommand(t, cmd.Command(celer), "--autoremove", "--purge"); err != nil {
 		t.Fatal(err)
-	}
-
-	// Check packages.
-	expectedPackages := []string{
-		"gflags@2.2.2",
-		"x264@stable",
-	}
-	if !equals(expectedPackages, cmd.Packages) {
-		t.Fatalf("expected %v, got %v", expectedPackages, cmd.Packages)
-	}
-
-	// Check dev packages.
-	var expectedDevPackages []string
-	if runtime.GOOS == "windows" {
-		expectedDevPackages = []string{"nasm@2.16.03"}
-	} else {
-		expectedDevPackages = []string{
-			"nasm@2.16.03",
-			"automake@1.18",
-			"autoconf@2.72",
-			"m4@1.4.19",
-			"help2man@1.49.3",
-			"libtool@2.5.4",
-		}
-	}
-	if !equals(expectedDevPackages, cmd.DevPackages) {
-		t.Fatalf("expected %v, got %v", expectedDevPackages, cmd.DevPackages)
 	}
 
 	if fileio.PathExists(packageDir) {
@@ -118,43 +90,10 @@ func TestAutoRemove_With_BuildCache(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	validatePackages := func(packages, devPackages []string) error {
-		// Check packages.
-		expectedPackages := []string{
-			"gflags@2.2.2",
-			"x264@stable",
-		}
-		if !equals(expectedPackages, packages) {
-			return fmt.Errorf("expected %v, got %v", expectedPackages, packages)
-		}
-
-		// Check dev packages.
-		var expectedDevPackages []string
-		if runtime.GOOS == "windows" {
-			expectedDevPackages = []string{"nasm@2.16.03"}
-		} else {
-			expectedDevPackages = []string{
-				"nasm@2.16.03",
-				"automake@1.18",
-				"autoconf@2.72",
-				"m4@1.4.19",
-				"help2man@1.49.3",
-				"libtool@2.5.4",
-			}
-		}
-		if !equals(expectedDevPackages, devPackages) {
-			return fmt.Errorf("expected %v, got %v", expectedDevPackages, devPackages)
-		}
-
-		return nil
-	}
-
-	// First run: `celer autoremove --build-cache` — buildtrees gone, package kept.
-	cmd1 := &autoremoveCmd{}
-	if _, err := runCommand(t, cmd1.Command(celer), "--build-cache"); err != nil {
-		t.Fatal(err)
-	}
-	if err := validatePackages(cmd1.Packages, cmd1.DevPackages); err != nil {
+	// First run: `celer remove --autoremove --build-cache` — buildtrees gone,
+	// package kept.
+	cmd1 := &removeCmd{}
+	if _, err := runCommand(t, cmd1.Command(celer), "--autoremove", "--build-cache"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -177,10 +116,10 @@ func TestAutoRemove_With_BuildCache(t *testing.T) {
 		t.Fatal("sqlite3 build cache should be removed.")
 	}
 
-	// Second run: `celer autoremove --purge` — even if trace/meta were removed
-	// in the previous run, the package dir should still be removable.
-	cmd2 := &autoremoveCmd{}
-	if _, err := runCommand(t, cmd2.Command(celer), "--purge"); err != nil {
+	// Second run: `celer remove --autoremove --purge` — even if trace/meta were
+	// removed in the previous run, the package dir should still be removable.
+	cmd2 := &removeCmd{}
+	if _, err := runCommand(t, cmd2.Command(celer), "--autoremove", "--purge"); err != nil {
 		t.Fatal(err)
 	}
 

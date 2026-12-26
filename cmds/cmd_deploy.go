@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/celer-pkg/celer/buildtools"
 	"github.com/celer-pkg/celer/configs"
 	"github.com/celer-pkg/celer/dag"
 	"github.com/celer-pkg/celer/depcheck"
@@ -100,6 +101,9 @@ Examples:
 				// (pkgcache restore first, clone only on a miss) so their configured refs
 				// can be resolved locally instead of querying the remote. This also
 				// applies to --export-dag, which pins the same commit hashes.
+				if err := buildtools.CheckTools(d.Celer, "git"); err != nil {
+					return logger.PrintError(err, "failed to check build tool: git")
+				}
 				if err := d.resolveAllRefs(); err != nil {
 					return logger.PrintError(err, "failed to resolve refs.")
 				}
