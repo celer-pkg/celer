@@ -117,13 +117,17 @@ func (p *Port) Install(options InstallOptions) (fromWhere string, retErr error) 
 	// If preinstalled and not with "--force/-f", report and return.
 	if installed && !options.Force {
 		if p.IsHostSupported() {
-			installedDir := expr.If(p.DevDep || p.HostDep,
-				filepath.Join(dirs.InstalledDir, p.ctx.Platform().GetHostName()+"-dev"),
-				filepath.Join(dirs.InstalledDir,
-					p.ctx.Platform().GetName()+"@"+p.ctx.Project().GetName()+"@"+p.ctx.BuildType()),
-			)
 			logger.PrintPass("package: %s", p.NameVersion())
-			logger.PrintHint("Location: %s", installedDir)
+			if p.Package.NoInstall {
+				logger.PrintHint("No files installed (no_install is enabled)")
+			} else {
+				installedDir := expr.If(p.DevDep || p.HostDep,
+					filepath.Join(dirs.InstalledDir, p.ctx.Platform().GetHostName()+"-dev"),
+					filepath.Join(dirs.InstalledDir,
+						p.ctx.Platform().GetName()+"@"+p.ctx.Project().GetName()+"@"+p.ctx.BuildType()),
+				)
+				logger.PrintHint("Location: %s", installedDir)
+			}
 		}
 		return "preinstalled", nil
 	}
@@ -683,6 +687,15 @@ func (p Port) doInstallFromPackageWithLinks(destDir string) error {
 }
 
 func (p Port) installPackageFiles(destDir string, useLinks bool) error {
+	// Some libraries are already present on the board and are exported
+	// as ports as a build dependency.
+	if p.Package.NoInstall {
+		if useLinks {
+			return nil
+		}
+		return p.installPackageMeta()
+	}
+
 	// Check and repair current port.
 	files, err := p.PackageFiles(
 		p.PackageDir,
@@ -729,6 +742,25 @@ func (p Port) installPackageFiles(destDir string, useLinks bool) error {
 		}
 	}
 
+	return nil
+}
+
+// installPackageMeta publishes only the package meta file for no_install ports,
+// matching what Installed() expects without copying any package payload.
+func (p Port) installPackageMeta() error {
+	matches, err := filepath.Glob(filepath.Join(p.PackageDir, "*.meta"))
+	if err != nil {
+		return err
+	}
+	if len(matches) == 0 {
+		return nil
+	}
+	if err := fileio.MkdirAll(filepath.Dir(p.metaFile), os.ModePerm); err != nil {
+		return err
+	}
+	if err := fileio.CopyFile(matches[0], p.metaFile); err != nil {
+		return fmt.Errorf("failed to copy meta file -> %w", err)
+	}
 	return nil
 }
 
@@ -1477,32 +1509,37 @@ func (p Port) writeTraceFile(installedFrom string) error {
 	if err := fileio.MkdirAll(filepath.Dir(p.traceFile), os.ModePerm); err != nil {
 		return fmt.Errorf("failed to create trace dir -> %w", err)
 	}
-	packageFiles, err := p.PackageFiles(p.PackageDir, p.ctx.Platform().GetName(), p.ctx.Project().GetName())
-	if err != nil {
-		return fmt.Errorf("failed to get package files -> %w", err)
-	}
 
-	// Keep the trace in sync with what installPackageFiles actually merged, so
-	// `celer remove` never tries to delete files that were filtered out.
-	packageFiles = p.filterRuntimeFiles(packageFiles)
-
-	// For Python packages, transform paths to be relative to installed/.
-	// PackageFiles returns "libraryDir/relative/path", we need "venv-x.y@project/relative/path".
-	if p.installIntoVenv() {
-		if buildtools.PythonTool == nil {
-			return fmt.Errorf("python tool is not available for %s", p.NameVersion())
+	// no_install ports copy nothing into InstalledDir, so the trace must stay empty.
+	var packageFiles []string
+	if !p.Package.NoInstall {
+		files, err := p.PackageFiles(p.PackageDir, p.ctx.Platform().GetName(), p.ctx.Project().GetName())
+		if err != nil {
+			return fmt.Errorf("failed to get package files -> %w", err)
 		}
 
-		venvDir := buildtools.PythonTool.VenvDir()
-		venvFolder, _ := filepath.Rel(dirs.InstalledDir, venvDir) // "venv-3.10@ros2"
-		for i, file := range packageFiles {
-			// Strip libraryDir prefix (same as doInstallFromPackage).
-			if p.DevDep || p.HostDep {
-				file = strings.TrimPrefix(file, p.ctx.Platform().GetHostName()+"-dev"+string(os.PathSeparator))
-			} else {
-				file = strings.TrimPrefix(file, filepath.Join(p.ctx.LibraryFolder(), string(os.PathSeparator)))
+		// Keep the trace in sync with what installPackageFiles actually merged, so
+		// `celer remove` never tries to delete files that were filtered out.
+		packageFiles = p.filterRuntimeFiles(files)
+
+		// For Python packages, transform paths to be relative to installed/.
+		// PackageFiles returns "libraryDir/relative/path", we need "venv-x.y@project/relative/path".
+		if p.installIntoVenv() {
+			if buildtools.PythonTool == nil {
+				return fmt.Errorf("python tool is not available for %s", p.NameVersion())
 			}
-			packageFiles[i] = filepath.Join(venvFolder, file)
+
+			venvDir := buildtools.PythonTool.VenvDir()
+			venvFolder, _ := filepath.Rel(dirs.InstalledDir, venvDir) // "venv-3.10@ros2"
+			for i, file := range packageFiles {
+				// Strip libraryDir prefix (same as doInstallFromPackage).
+				if p.DevDep || p.HostDep {
+					file = strings.TrimPrefix(file, p.ctx.Platform().GetHostName()+"-dev"+string(os.PathSeparator))
+				} else {
+					file = strings.TrimPrefix(file, filepath.Join(p.ctx.LibraryFolder(), string(os.PathSeparator)))
+				}
+				packageFiles[i] = filepath.Join(venvFolder, file)
+			}
 		}
 	}
 
@@ -1512,7 +1549,9 @@ func (p Port) writeTraceFile(installedFrom string) error {
 
 	// Print install trace.
 	logger.PrintPass("%s is installed from %s", p.NameVersion(), installedFrom)
-	if p.installIntoVenv() {
+	if p.Package.NoInstall {
+		logger.PrintHint("No files installed (no_install is enabled)")
+	} else if p.installIntoVenv() {
 		logger.PrintHint("Location: %s", buildtools.PythonTool.VenvDir())
 	} else {
 		logger.PrintHint("Location: %s", p.InstalledDir)

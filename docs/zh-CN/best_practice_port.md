@@ -22,6 +22,7 @@
   archive = ""                            # 可选字段，仅当 url 不是 git 仓库时有效
   src_dir = "xxx"                         # 可选字段
   build_tool = true|false                 # 可选字段
+  no_install = true|false                 # 可选字段，为 true 时不安装包文件（库已由板端提供）
   checksum = ""                           # 下载链接必填（压缩包 sha-256 校验值）；git 仓库可选（commit hash）
   depth = 0                               # 可选字段，git 浅克隆深度，仅对 ref 为 branch/tag 生效
 
@@ -87,6 +88,7 @@
 | archive | ❌ | 下载压缩包时重命名文件名 | `glog-0.6.0.tar.gz` |
 | src_dir | ❌ | 指定 configure/CMakeLists.txt 所在目录 | `icu4c/source` |
 | build_tool | ❌ | 是否为"构建期工具"端口（如 m4、automake、libtool、autoconf）。设为 `true` 时始终本机编译、安装路径不含平台/项目/构建类型等层级目录，且仅在 Linux/Darwin 上构建 | `true` |
+| no_install | ❌ | 库已由板端提供时设为 `true`：不安装包文件，也不部署到设备，仅作为构建依赖 | `true` |
 | checksum | ✅ | 下载链接必填，值为压缩包的 sha-256；git 仓库可选，值为 commit hash。配置后 install 优先从 pkgcache 还原，未命中则回退到 clone+编译 | `b6d328e9...` |
 | depth | ❌ | git 浅克隆深度，节省带宽。**仅当 ref 为分支或标签时生效**；ref 为 commit hash 时会被忽略（目标 commit 可能在任意分支上，必须拉取所有 ref 才能保证可达） | `1` |
 | ignore_lfs | ❌ | clone 时跳过 Git LFS 下载（设置 `GIT_LFS_SKIP_SMUDGE=1`），LFS 跟踪的文件保持为指针文件，不拉取实际内容 | `true` |

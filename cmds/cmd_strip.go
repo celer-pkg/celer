@@ -22,7 +22,8 @@ Keeps ELF/PE binaries and shared libraries (symbol-stripped), shell scripts,
 configs, and other runtime data. Drops headers, static libraries, CMake/pkg-config
 files, PDBs, and related build-only trees.
 
-Requires toolchain.strip in the platform (e.g. GNU strip or llvm-strip on Windows).`,
+Uses toolchain.strip when configured (GNU strip or llvm-strip on Windows);
+otherwise binaries are copied without stripping.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return s.strip()
