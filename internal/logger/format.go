@@ -30,13 +30,11 @@ func PrintSuccess(format string, args ...any) {
 }
 
 func SprintError(err error, format string, args ...any) string {
-	details := strings.ReplaceAll(err.Error(), " -> ", "\n    └─ ")
-	return Sprintf(Error, "\n[✘] %s\n[☛] %s\n", fmt.Sprintf(format, args...), details)
+	return Sprintf(Error, "\n[✘] %s\n[☛] %s\n", fmt.Sprintf(format, args...), formatError(err))
 }
 
 func PrintError(err error, format string, args ...any) error {
-	details := strings.ReplaceAll(err.Error(), " -> ", "\n    └─ ")
-	Fprintf(os.Stderr, Error, "\n[✘] %s\n[☛] %s\n", fmt.Sprintf(format, args...), details)
+	Fprintf(os.Stderr, Error, "\n[✘] %s\n[☛] %s\n", fmt.Sprintf(format, args...), formatError(err))
 	return silentError{inner: err}
 }
 
@@ -101,4 +99,15 @@ func TerminalWidth() int {
 		return 150
 	}
 	return width
+}
+
+func formatError(err error) string {
+	parts := strings.Split(err.Error(), " -> ")
+	kept := make([]string, 0, len(parts))
+	for _, part := range parts {
+		if strings.TrimSpace(part) != "" {
+			kept = append(kept, part)
+		}
+	}
+	return strings.Join(kept, "\n    └─ ")
 }

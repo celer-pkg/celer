@@ -18,12 +18,11 @@ var (
 	inProgressLine bool
 )
 
-// isTerminal reports whether stdout is an interactive terminal. Inline progress
-// output (carriage-return overwrites) only makes sense there: in a non-terminal
-// log such as Jenkins's, '\r' hides line breaks from line-based log viewers until
-// the page is reloaded, so ANSI styles don't render live.
+// isTerminal reports whether stdout is an interactive terminal. On Windows it
+// also enables VT processing and processed output so ANSI colors and line
+// breaks render correctly.
 func isTerminal() bool {
-	return term.IsTerminal(int(os.Stdout.Fd()))
+	return term.IsTerminal(int(os.Stdout.Fd())) && enableVirtualTerminal()
 }
 
 // writeStdout writes one logical chunk to stdout under outputMutex.

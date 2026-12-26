@@ -269,23 +269,22 @@ const (
 // The command tests drive the command layer through its exported API; these
 // aliases keep their local naming.
 type (
-	autoremoveCmd = cmds.AutoremoveCmd
-	cleanCmd      = cmds.CleanCmd
-	clientCmd     = cmds.ClientCmd
-	configureCmd  = cmds.ConfigureCmd
-	createCmd     = cmds.CreateCmd
-	deployCmd     = cmds.DeployCmd
-	initCmd       = cmds.InitCmd
-	installCmd    = cmds.InstallCmd
-	integrateCmd  = cmds.IntegrateCmd
-	removeCmd     = cmds.RemoveCmd
-	reverseCmd    = cmds.ReverseCmd
-	searchCmd     = cmds.SearchCmd
-	stripCmd      = cmds.StripCmd
-	treeCmd       = cmds.TreeCmd
-	updateCmd     = cmds.UpdateCmd
-	versionCmd    = cmds.VersionCmd
-	portInfo      = cmds.PortInfo
+	cleanCmd     = cmds.CleanCmd
+	clientCmd    = cmds.ClientCmd
+	configureCmd = cmds.ConfigureCmd
+	createCmd    = cmds.CreateCmd
+	deployCmd    = cmds.DeployCmd
+	initCmd      = cmds.InitCmd
+	installCmd   = cmds.InstallCmd
+	integrateCmd = cmds.IntegrateCmd
+	removeCmd    = cmds.RemoveCmd
+	reverseCmd   = cmds.ReverseCmd
+	searchCmd    = cmds.SearchCmd
+	stripCmd     = cmds.StripCmd
+	treeCmd      = cmds.TreeCmd
+	updateCmd    = cmds.UpdateCmd
+	versionCmd   = cmds.VersionCmd
+	portInfo     = cmds.PortInfo
 )
 
 // preserveWorkspaceArtifacts copies the parts of the workspace that explain a

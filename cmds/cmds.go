@@ -84,7 +84,6 @@ func Execute() error {
 		&DeployCmd{},
 		&TreeCmd{},
 		&CleanCmd{},
-		&AutoremoveCmd{},
 		&ReverseCmd{},
 		&SearchCmd{},
 		&StripCmd{},
