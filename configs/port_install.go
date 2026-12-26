@@ -57,7 +57,7 @@ func (p *Port) Install(options InstallOptions) (fromWhere string, retErr error) 
 			if retErr == nil && p.installReport != nil {
 				// Retry because build tools (e.g. Bazel) may release file handles a moment after they exit.
 				if err := fileio.RemoveWithRetry(stagingDir); err != nil {
-					logger.PrintWarning("failed to remove staging dir '%s' -> %s", stagingDir, err)
+					logger.PrintWarning("Failed to remove staging dir '%s' -> %s.", stagingDir, err)
 				}
 			}
 		}()
@@ -80,7 +80,7 @@ func (p *Port) Install(options InstallOptions) (fromWhere string, retErr error) 
 		if p.Parent == "" {
 			reportPath, err := p.installReport.write(p)
 			if err != nil {
-				logger.PrintWarning("failed to write install report for %s -> %s", p.NameVersion(), err)
+				logger.PrintWarning("Failed to write install report for %s -> %s.", p.NameVersion(), err)
 				return
 			}
 
@@ -486,7 +486,7 @@ func (p *Port) installFromPackage(options InstallOptions) (bool, error) {
 		// killed. It must not fail every later install: drop it and report a miss so the caller falls through to
 		// pkgcache/devcache/source (all of which clean the dir themselves).
 		suffix := expr.If(p.DevDep || p.HostDep, "[dev]", "")
-		logger.PrintWarning("removing incomplete package dir %s (no meta file found) for %s", p.PackageDir, p.NameVersion()+suffix)
+		logger.PrintWarning("Removing incomplete package dir %s (no meta file found) for %s.", p.PackageDir, p.NameVersion()+suffix)
 		if err := p.Remove(RemoveOptions{Purge: true, BuildCache: true}); err != nil {
 			return false, fmt.Errorf("failed to remove incomplete package dir %s -> %w", p.PackageDir, err)
 		}
@@ -921,25 +921,25 @@ func (p *Port) tryStoreArtifact(metaData string) error {
 	// pkgcache no configure, no store.
 	pkgCache := p.ctx.PkgCache()
 	if pkgCache == nil {
-		logger.PrintWarning("storing the artifact was aborted because pkgcache is not configured.")
+		logger.PrintWarning("Storing the artifact was aborted because pkgcache is not configured.")
 		return nil
 	}
 
 	// pkgcache readonly, no store.
 	if pkgCache.IsReadOnly() {
-		logger.PrintWarning("storing the artifact was aborted because pkgcache is configured as readonly.")
+		logger.PrintWarning("Storing the artifact was aborted because pkgcache is configured as readonly.")
 		return nil
 	}
 
 	// One of FS and minio should be configured.
 	if pkgCache.GetFS() == nil && pkgCache.GetMinio() == nil {
-		logger.PrintWarning("storing the artifact was aborted because neither 'fs' nor 'minio' is configured for pkgcache.")
+		logger.PrintWarning("Storing the artifact was aborted because neither 'fs' nor 'minio' is configured for pkgcache.")
 		return nil
 	}
 
 	// The reason to skip store may be "source is modified" and others.
 	if p.pkgCacheStoreSkippedReason != "" {
-		logger.PrintWarning("storing the artifact was aborted because %s.", p.pkgCacheStoreSkippedReason)
+		logger.PrintWarning("Storing the artifact was aborted because %s.", p.pkgCacheStoreSkippedReason)
 		return nil
 	}
 
@@ -975,7 +975,7 @@ func (p *Port) tryStoreArtifact(metaData string) error {
 			}
 		}
 		if err := artifactCache.Prune(p.NameVersion(), keepCount, commitTime); err != nil {
-			logger.PrintWarning("failed to prune expired artifacts of %s -> %s", p.NameVersion(), err)
+			logger.PrintWarning("Failed to prune expired artifacts of %s -> %s.", p.NameVersion(), err)
 		}
 	}
 
@@ -1406,7 +1406,7 @@ func (p Port) stagingDepsFiles(preparedRecord map[string]bool, stagingRoot strin
 		// be stagingRoot/<host>-dev so PATH (tmp/celer/staging-xxx/<host>-dev/bin) finds tools.
 		destDir := filepath.Join(stagingRoot, p.ctx.Platform().GetHostName()+"-dev")
 		if port.MatchedConfig.BuildSystem != "nobuild" && !fileio.PathExists(port.PackageDir) {
-			logger.PrintWarning("dependency %s has no package dir %s, staging it will be skipped",
+			logger.PrintWarning("Dependency %s has no package dir %s, staging it will be skipped.",
 				port.NameVersion(), port.PackageDir)
 		}
 		if err := port.doInstallFromPackageWithLinks(destDir); err != nil {

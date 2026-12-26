@@ -178,7 +178,7 @@ func (u *UpdateCmd) UpdatePortsRepo() error {
 			return err
 		}
 		if modified && u.Force {
-			logger.PrintWarning("--force discards the uncommitted changes in the ports repo")
+			logger.PrintWarning("--force discards the uncommitted changes in the ports repo.")
 		}
 	}
 
@@ -238,13 +238,13 @@ func (u *UpdateCmd) UpdatePortRepo(nameVersion string, visited map[string]bool) 
 	// No need to update port if it's not git repo or its code doesn't exist.
 	srcDir := filepath.Join(dirs.WorkspaceDir, "buildtrees", nameVersion, "src")
 	if !fileio.PathExists(srcDir) {
-		logger.PrintWarning("src dir not found for %s, updating source is skipped", nameVersion)
+		logger.PrintWarning("Src dir not found for %s, updating source is skipped.", nameVersion)
 		return nil
 	}
 
 	// Do not update local git repo for archive repo.
 	if !strings.HasSuffix(port.Package.Url, ".git") {
-		logger.PrintWarning("%s is not a remote git repo, updating source is skipped", nameVersion)
+		logger.PrintWarning("%s is not a remote git repo, updating source is skipped.", nameVersion)
 		return nil
 	}
 

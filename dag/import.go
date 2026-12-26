@@ -239,18 +239,18 @@ func preferName(prefer configs.InstallPrefer) string {
 func reportMismatch(ctx context.Context, port configs.Port, buildHash string) {
 	localText, err := port.BuildMeta()
 	if err != nil {
-		logger.PrintWarning("failed to collect the build meta of %s -> %s", port.NameVersion(), err)
+		logger.PrintWarning("Failed to collect the build meta of %s -> %s.", port.NameVersion(), err)
 		return
 	}
 
 	scheduled, err := scheduledMeta(ctx, port.NameVersion(), buildHash)
 	if err != nil {
-		logger.PrintWarning("no meta file found in pkgcache for '%s' -> %s", port.NameVersion(), err)
+		logger.PrintWarning("No meta file found in pkgcache for '%s' -> %s.", port.NameVersion(), err)
 		return
 	}
 
 	if err := git.PrintDiff(scheduled, []byte(localText)); err != nil {
-		logger.PrintWarning("failed to diff the build meta of %s -> %s", port.NameVersion(), err)
+		logger.PrintWarning("Failed to diff the build meta of %s -> %s.", port.NameVersion(), err)
 	}
 }
 

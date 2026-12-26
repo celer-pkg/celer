@@ -105,7 +105,7 @@ func (b *BuildConfig) setupEnvs() {
 			if strings.HasPrefix(currentValue, "-I") ||
 				strings.HasPrefix(currentValue, "-isystem") ||
 				strings.HasPrefix(currentValue, "-L") {
-				logger.PrintWarning("in %s set env %q with %q use `include_dirs` and `lib_dirs` is suggested.",
+				logger.PrintWarning("In %s set env %q with %q use `include_dirs` and `lib_dirs` is suggested.",
 					b.PortConfig.nameVersion(), "CFLAGS/CXXFLAGS/LDFLAGS",
 					"flags like -I, -isystem and -L' is deprecated")
 			}
@@ -317,7 +317,7 @@ func (b BuildConfig) setupQNXEnvs() {
 
 	qnxEnvs, err := toolchains.ReadQNXEnvs(toolchain)
 	if err != nil {
-		logger.PrintWarning("failed to read QNX envs from qnxsdp-env.sh: %v", err)
+		logger.PrintWarning("Failed to read QNX envs from qnxsdp-env.sh: %v.", err)
 		return
 	}
 

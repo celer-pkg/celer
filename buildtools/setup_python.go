@@ -292,7 +292,7 @@ func setupPython(ctx context.Context, pythonVersion string) error {
 
 		// Remove incomplete env dir and create new venv.
 		if fileio.PathExists(envDir) {
-			logger.PrintWarning("python venv at %s is incomplete, removing and recreating (attempt %d/%d)", envDir, attempt, maxAttempts)
+			logger.PrintWarning("Python venv at %s is incomplete, removing and recreating (attempt %d/%d).", envDir, attempt, maxAttempts)
 			if err := os.RemoveAll(envDir); err != nil {
 				return fmt.Errorf("failed to remove incomplete python venv %s -> %w", envDir, err)
 			}

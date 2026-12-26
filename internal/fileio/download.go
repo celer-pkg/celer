@@ -79,7 +79,7 @@ func (d downloader) Start(httpClient *http.Client) (downloaded string, err error
 		// passes, so give it one try before counting this attempt as failed.
 		var statusErr *httpStatusError
 		if errors.As(err, &statusErr) && statusErr.code == http.StatusForbidden {
-			logger.PrintWarning("Download rejected with 403, retrying with a browser User-Agent")
+			logger.PrintWarning("Download rejected with 403, retrying with a browser User-Agent.")
 			downloaded, err = d.startOnce(httpClient, fallbackUserAgent)
 		}
 

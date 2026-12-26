@@ -113,7 +113,7 @@ func (c *Celer) Strip() error {
 			output, err := cmd.NewExecutor("", stripTool, "-o", destPath, path).ExecuteOutput()
 			if err != nil {
 				// Keep the file unstripped instead of failing the whole tree.
-				logger.PrintWarning("failed to strip %s, copying it unchanged.\n%s\n%v", path, output, err)
+				logger.PrintWarning("Failed to strip %s, copying it unchanged.\n%s\n%v.", path, output, err)
 				if rmErr := os.Remove(destPath); rmErr != nil && !os.IsNotExist(rmErr) {
 					return rmErr
 				}
