@@ -2,6 +2,8 @@
 
 创建 platform / project / port 配置。
 
+> 创建 port 后需要补全源码和构建配置？参考 [贡献 Port 指南](./best_practice_contributing_ports.md)。
+
 ## 命令语法
 
 ```shell

@@ -78,6 +78,8 @@ cmake --build build
 
 端口保持声明式：没有脚本要维护，也不用学一套构建 DSL。
 
+> **想贡献一个 port？** 阅读 [贡献 Port 指南](./best_practice_contributing_ports.md)——覆盖 Git/压缩包源码、多 build_config、补丁和依赖。
+
 ## 💡 非侵入：工程本身不用改
 
 ![workflow](../assets/workflow.svg)
@@ -102,7 +104,7 @@ cmake --build build
 | **切交叉编译目标** | 一个 [`platform.toml`](./best_practice_platform.md) 收齐工具链、sysroot、环境变量；ARM / x86 / QNX / Windows / Linux |
 | **项目之间不串依赖** | 按「平台 × 项目 × 构建类型」隔离版本、宏和 CMake 变量（[项目配置](./best_practice_project.md)） |
 | **多种上游构建系统** | [CMake、Makefiles、Meson、B2、QMake、Bazel、GYP、自定义脚本](./best_practice_port.md) |
-| **接入一个新库** | 一个 [`port.toml`](./best_practice_port.md)：url、ref、构建系统、options、patches，不用写 recipe 脚本 |
+| **接入一个新库** | 跟着 [贡献 Port 指南](./best_practice_contributing_ports.md)：声明式 `port.toml`，不用写 recipe 脚本 |
 | **私有库 / 预编译包** | 按构建哈希缓存制品，团队和 CI 共用（[制品缓存](./best_practice_pkgcache_artifacts.md)） |
 | **外网不稳定** | 访问过的三方库 Git 仓库和工具自动进缓存（[Repo 缓存](./best_practice_pkgcache_repos.md)） |
 | **可复现 CI** | 导出工作区快照，配置原样进流水线（[部署](./cmd_deploy_snapshot.md)） |
@@ -138,6 +140,8 @@ Windows 与 Linux 上的 MSVC / Clang / GCC 已可用；macOS 仍在完善。更
 - [configure](./cmd_configure.md) · [install](./cmd_install.md) · [remove](./cmd_remove.md) · [update](./cmd_update.md) · [search](./cmd_search.md) · [tree](./cmd_tree.md) · [clean](./cmd_clean.md) · [reverse](./cmd_reverse.md) · [integrate](./cmd_integrate.md) · [strip](./cmd_strip.md) · [version](./cmd_version.md)
 
 ## 🤝 贡献
+
+想新增第三方库？先看 [贡献 Port 指南](./best_practice_contributing_ports.md)：按源码类型、build_config、补丁和依赖给出可直接套用的模板。
 
 欢迎参与核心、ports 和插件仓库：
 

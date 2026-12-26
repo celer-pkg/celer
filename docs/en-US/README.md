@@ -76,6 +76,8 @@ A port is a handful of declarative lines; Celer drives the project's own build s
 
 The recipe stays declarative — no script to maintain, no build DSL to learn.
 
+> **Want to contribute a port?** Read the [Port Contribution Guide](./best_practice_contributing_ports.md) — it covers Git and archive sources, multiple build configs, patches, and dependencies.
+
 ## 💡 Non-intrusive: the project does not change
 
 ![workflow](../assets/workflow.svg)
@@ -100,7 +102,7 @@ Dependencies, platforms and compiler flags live in Celer's conf — not in your 
 | **Cross-compile** | One [`platform.toml`](./best_practice_platform.md) holds toolchain, sysroot and env vars — ARM / x86 / QNX / Windows / Linux |
 | **Isolation** | Isolate versions, macros and CMake vars by platform × project × build type ([project](./best_practice_project.md)) |
 | **Build systems** | [CMake, Makefiles, Meson, B2, QMake, Bazel, GYP, custom recipes](./best_practice_port.md) |
-| **Onboard a new library** | One [`port.toml`](./best_practice_port.md): url, ref, build_system, options, patches — no recipe code |
+| **Onboard a new library** | Follow the [Port Contribution Guide](./best_practice_contributing_ports.md): declarative `port.toml`, no recipe code |
 | **Private artifacts** | Hash-based artifact cache shared by the team and CI ([pkgcache](./best_practice_pkgcache_artifacts.md)) |
 | **Git access** | Repos of third-party libraries and tools you already fetched are cached ([repo cache](./best_practice_pkgcache_repos.md)) |
 | **Reproducible CI** | Export a workspace snapshot; the same config enters the pipeline ([deploy](./cmd_deploy_snapshot.md)) |
@@ -136,6 +138,8 @@ Recommended: [celer-vscode](https://github.com/celer-pkg/celer-vscode) — use C
 - [configure](./cmd_configure.md) · [install](./cmd_install.md) · [remove](./cmd_remove.md) · [update](./cmd_update.md) · [search](./cmd_search.md) · [tree](./cmd_tree.md) · [clean](./cmd_clean.md) · [reverse](./cmd_reverse.md) · [integrate](./cmd_integrate.md) · [strip](./cmd_strip.md) · [version](./cmd_version.md)
 
 ## 🤝 Contributing
+
+Adding a new library? Start with the [Port Contribution Guide](./best_practice_contributing_ports.md): ready-to-adapt templates for source types, build configs, patches, and dependencies.
 
 Contributions are welcome in the core, ports, and extension:
 

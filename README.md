@@ -76,6 +76,8 @@ A port is a handful of declarative lines; Celer drives the project's own build s
 
 The recipe stays declarative — no script to maintain, no build DSL to learn.
 
+> **Want to contribute a port?** Read the [Port Contribution Guide](./docs/en-US/best_practice_contributing_ports.md) — it covers Git and archive sources, multiple build configs, patches, and dependencies.
+
 ## 💡 Non-intrusive: the project does not change
 
 ![workflow](./docs/assets/workflow.svg)
@@ -100,7 +102,7 @@ Dependencies, platforms and compiler flags live in Celer's conf — not in your 
 | **Cross-compile** | One [`platform.toml`](./docs/en-US/best_practice_platform.md) holds toolchain, sysroot and env vars — ARM / x86 / QNX / Windows / Linux |
 | **Isolation** | Isolate versions, macros and CMake vars by platform × project × build type ([project](./docs/en-US/best_practice_project.md)) |
 | **Build systems** | [CMake, Makefiles, Meson, B2, QMake, Bazel, GYP, custom recipes](./docs/en-US/best_practice_port.md) |
-| **Onboard a new library** | One [`port.toml`](./docs/en-US/best_practice_port.md): url, ref, build_system, options, patches — no recipe code |
+| **Onboard a new library** | Follow the [Port Contribution Guide](./docs/en-US/best_practice_contributing_ports.md): declarative `port.toml`, no recipe code |
 | **Private artifacts** | Hash-based artifact cache shared by the team and CI ([pkgcache](./docs/en-US/best_practice_pkgcache_artifacts.md)) |
 | **Git access** | Repos of third-party libraries and tools you already fetched are cached ([repo cache](./docs/en-US/best_practice_pkgcache_repos.md)) |
 | **Reproducible CI** | Export a workspace snapshot; the same config enters the pipeline ([deploy](./docs/en-US/cmd_deploy_snapshot.md)) |
@@ -136,6 +138,8 @@ Recommended: [celer-vscode](https://github.com/celer-pkg/celer-vscode) — use C
 - [configure](./docs/en-US/cmd_configure.md) · [install](./docs/en-US/cmd_install.md) · [remove](./docs/en-US/cmd_remove.md) · [update](./docs/en-US/cmd_update.md) · [search](./docs/en-US/cmd_search.md) · [tree](./docs/en-US/cmd_tree.md) · [clean](./docs/en-US/cmd_clean.md) · [reverse](./docs/en-US/cmd_reverse.md) · [integrate](./docs/en-US/cmd_integrate.md) · [strip](./docs/en-US/cmd_strip.md) · [version](./docs/en-US/cmd_version.md)
 
 ## 🤝 Contributing
+
+Adding a new library? Start with the [Port Contribution Guide](./docs/en-US/best_practice_contributing_ports.md).
 
 Contributions are welcome in the core, ports, and extension:
 
