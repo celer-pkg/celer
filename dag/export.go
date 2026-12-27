@@ -57,7 +57,7 @@ func buildDag(ctx context.Context, roots []string, ignoreCache bool) (*Dag, erro
 			return nil, fmt.Errorf("failed to inspect the '%s' repo -> %w", repo.name, err)
 		}
 		if modified {
-			logger.PrintWarning("the '%s' repo has uncommitted changes: the schedule pins '%s' but the hashes come from the working tree", repo.name, repo.ref)
+			logger.PrintWarning("The '%s' repo has uncommitted changes: the schedule pins '%s' but the hashes come from the working tree.", repo.name, repo.ref)
 		}
 	}
 

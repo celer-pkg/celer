@@ -205,7 +205,7 @@ func (d *DeployCmd) collectArtifacts() error {
 	}
 
 	if len(local) > 0 {
-		logger.PrintWarning("%d of %d nodes did not come from pkgcache: %s", len(local), len(nodes), strings.Join(local, ", "))
+		logger.PrintWarning("%d of %d nodes did not come from pkgcache: %s.", len(local), len(nodes), strings.Join(local, ", "))
 	}
 	if devHost := len(d.dagInfo.Dag.LocalNodes); devHost > 0 {
 		logger.PrintInfo("%d dev/host nodes are built locally by every machine and are never part of the shared pkgcache.", devHost)

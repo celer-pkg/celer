@@ -21,7 +21,7 @@ type Command interface {
 
 var rootCmd = &cobra.Command{
 	Use:   "celer",
-	Short: "A lightweight C/C++ package manager driven by TOML.",
+	Short: "A declarative, CMake-enhanced C/C++ package manager.",
 	Run: func(cmd *cobra.Command, args []string) {
 		cmd.Println("┌─────────────────────────────────────────────────────────────┐")
 		cmd.Println("│ Celer: A lightweight C/C++ package manager driven by TOML.  │")
@@ -60,13 +60,13 @@ func Execute() error {
 	if dirs.HasWorkspace {
 		unlock, locked, err := dirs.AcquireLock()
 		if err != nil {
-			logger.PrintWarning("failed to acquire workspace lock -> %v", err)
+			logger.PrintWarning("Failed to acquire workspace lock -> %v.", err)
 		} else if locked {
 			defer unlock()
 
 			// Clean tmp data from previous crashed runs.
 			if err := dirs.CleanTmp(); err != nil {
-				logger.PrintWarning("failed to clean workspace tmp dir -> %v", err)
+				logger.PrintWarning("Failed to clean workspace tmp dir -> %v.", err)
 			}
 		}
 	}

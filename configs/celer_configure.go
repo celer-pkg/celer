@@ -233,7 +233,7 @@ func (c *Celer) SetProject(projectName string) error {
 	// built against do not drift.
 	portsBaseline := strings.TrimSpace(c.Project().GetPortsBaseline())
 	if !fileio.PathExists(filepath.Join(dirs.PortsDir, ".git")) {
-		logger.PrintWarning("ports repo is not cloned yet, 'celer init' will pin it to ports_baseline '%s'", portsBaseline)
+		logger.PrintWarning("Ports repo is not cloned yet, 'celer init' will pin it to ports_baseline '%s'.", portsBaseline)
 		return nil
 	}
 

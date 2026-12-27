@@ -129,7 +129,7 @@ func (b bazel) ensureBazelVersionForMSVC() {
 		logger.PrintInfo("[bazel %s] no .bazelversion; using Bazel %s (USE_BAZEL_VERSION) for MSVC",
 			b.PortConfig.nameVersion(), minBazelVersionForMSVC)
 	} else {
-		logger.PrintWarning("[bazel %s] .bazelversion %s is too old for the installed VC++ tools; using Bazel %s",
+		logger.PrintWarning("[bazel %s] .bazelversion %s is too old for the installed VC++ tools; using Bazel %s.",
 			b.PortConfig.nameVersion(), pinned, minBazelVersionForMSVC)
 	}
 	b.envBackup.setenv("USE_BAZEL_VERSION", minBazelVersionForMSVC)
@@ -313,7 +313,7 @@ func (b bazel) Install(options []string) error {
 		}
 	}
 	if len(outputs) == 0 {
-		logger.PrintWarning("[bazel %s] cquery reported no declared outputs; installing headers only",
+		logger.PrintWarning("[bazel %s] cquery reported no declared outputs; installing headers only.",
 			b.PortConfig.nameVersion())
 	}
 

@@ -387,7 +387,7 @@ func (b *BuildConfig) Clone(repoUrl, repoRef, archiveName string, depth int) (er
 				return nil
 			}
 
-			logger.PrintWarning("'%s' is not a git repo, removing %s to fetch it again", b.PortConfig.nameVersion(), b.PortConfig.RepoDir)
+			logger.PrintWarning("'%s' is not a git repo, removing %s to fetch it again.", b.PortConfig.nameVersion(), b.PortConfig.RepoDir)
 			if err := os.RemoveAll(b.PortConfig.RepoDir); err != nil {
 				return fmt.Errorf("failed to remove local repo src dir -> %w", err)
 			}
