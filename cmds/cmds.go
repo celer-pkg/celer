@@ -5,6 +5,7 @@ import (
 
 	"github.com/celer-pkg/celer/configs"
 	"github.com/celer-pkg/celer/internal/dirs"
+	"github.com/celer-pkg/celer/internal/lock"
 	"github.com/celer-pkg/celer/internal/logger"
 
 	"github.com/spf13/cobra"
@@ -63,7 +64,7 @@ func Register() error {
 	// Hold the workspace lock for the process lifetime so a concurrently starting celer process
 	// will not wipe this process's active staging/files dirs.
 	if dirs.HasWorkspace {
-		unlock, locked, err := dirs.AcquireLock()
+		unlock, locked, err := lock.Acquire()
 		if err != nil {
 			logger.PrintWarning("Failed to acquire workspace lock -> %v.", err)
 		} else if locked {

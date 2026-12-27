@@ -1,24 +1,25 @@
 //go:build !windows
 
-package dirs
+package lock
 
 import (
 	"errors"
 	"os"
 	"path/filepath"
 
+	"github.com/celer-pkg/celer/internal/dirs"
 	"golang.org/x/sys/unix"
 )
 
-// AcquireLock takes an exclusive, non-blocking lock for the workspace.
+// Acquire takes an exclusive, non-blocking lock for the workspace.
 // It returns a release function and true when the lock is held. If another
 // celer process already holds it, ok is false and err is nil.
-func AcquireLock() (unlock func(), ok bool, err error) {
-	if err := os.MkdirAll(TmpDir, os.ModePerm); err != nil {
+func Acquire() (unlock func(), ok bool, err error) {
+	if err := os.MkdirAll(dirs.TmpDir, os.ModePerm); err != nil {
 		return nil, false, err
 	}
 
-	file, locked, err := tryLockFile(filepath.Join(TmpDir, ".celer.lock"))
+	file, locked, err := tryLockFile(filepath.Join(dirs.TmpDir, ".celer.lock"))
 	if err != nil || !locked {
 		return nil, false, err
 	}
@@ -46,8 +47,8 @@ func tryLockFile(path string) (*os.File, bool, error) {
 	return file, true, nil
 }
 
+// unlockFile Release the flock (closing the descriptor also releases it).
 func unlockFile(f *os.File) {
-	// Release the flock (closing the descriptor also releases it).
 	_ = unix.Flock(int(f.Fd()), unix.LOCK_UN)
 	_ = f.Close()
 }
