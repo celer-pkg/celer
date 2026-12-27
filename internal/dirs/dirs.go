@@ -111,21 +111,6 @@ func NewTmpStagingDir(nameVersion string) (string, error) {
 	return dir, nil
 }
 
-// AcquireLock takes an exclusive, non-blocking lock for the workspace.
-// It returns a release function and true when the lock is held. If another
-// celer process already holds it, ok is false and err is nil.
-func AcquireLock() (unlock func(), ok bool, err error) {
-	if err := os.MkdirAll(TmpDir, os.ModePerm); err != nil {
-		return nil, false, err
-	}
-
-	file, locked, err := tryLockFile(filepath.Join(TmpDir, ".celer.lock"))
-	if err != nil || !locked {
-		return nil, false, err
-	}
-	return func() { unlockFile(file) }, true, nil
-}
-
 // CleanTmp removes runtime entries under the Celer-owned tmp directory. Only
 // entries created by celer (prefixes "staging-" and "files-") are removed.
 func CleanTmp() error {
