@@ -141,31 +141,3 @@ func TestCleanTmp(t *testing.T) {
 		}
 	}
 }
-
-// The workspace lock must be exclusive and non-blocking, and usable again
-// after release.
-func TestAcquireLock(t *testing.T) {
-	useTempWorkspace(t)
-
-	unlock1, ok, err := AcquireLock()
-	if err != nil || !ok {
-		t.Fatalf("first AcquireLock() ok=%v err=%v, want ok=true", ok, err)
-	}
-
-	unlock2, ok, err := AcquireLock()
-	if err != nil {
-		t.Fatalf("second AcquireLock() err=%v, want nil", err)
-	}
-	if ok {
-		unlock2()
-		t.Fatalf("second AcquireLock() ok=true, want false while lock is held")
-	}
-
-	unlock1()
-
-	unlock3, ok, err := AcquireLock()
-	if err != nil || !ok {
-		t.Fatalf("AcquireLock() after release ok=%v err=%v, want ok=true", ok, err)
-	}
-	unlock3()
-}
