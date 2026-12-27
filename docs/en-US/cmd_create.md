@@ -2,6 +2,8 @@
 
 Scaffold a platform, project or port configuration.
 
+> Creating a port? See the [Port Contribution Guide](./best_practice_contributing_ports.md) for source types, build configs, patches, and dependencies.
+
 ## Command Syntax
 
 ```shell

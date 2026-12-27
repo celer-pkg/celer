@@ -21,7 +21,7 @@ type Command interface {
 
 var rootCmd = &cobra.Command{
 	Use:   "celer",
-	Short: "A lightweight C/C++ package manager driven by TOML.",
+	Short: "A declarative, CMake-enhanced C/C++ package manager.",
 	Run: func(cmd *cobra.Command, args []string) {
 		cmd.Println("┌─────────────────────────────────────────────────────────────┐")
 		cmd.Println("│ Celer: A lightweight C/C++ package manager driven by TOML.  │")
