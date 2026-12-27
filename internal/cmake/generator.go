@@ -20,15 +20,13 @@ type libInfo interface {
 	GetNamespace() string
 }
 
-type cmakeConfig struct {
-	Namespace string       `toml:"namespace"`
-	Linux     TargetConfig `toml:"linux"`
-	Windows   TargetConfig `toml:"windows"`
+type component struct {
+	Component    string   `toml:"component"`
+	Filename     string   `toml:"filename"`
+	Dependencies []string `toml:"dependencies"`
 }
 
-func (c *cmakeConfig) GetNamespace() string {
-	return c.Namespace
-}
+// ============ TargetConfig ============ //
 
 type TargetConfig struct {
 	Filename   string      `toml:"filename"`
@@ -36,12 +34,6 @@ type TargetConfig struct {
 	Components []component `toml:"components"`
 
 	libInfo libInfo `toml:"-"`
-}
-
-type component struct {
-	Component    string   `toml:"component"`
-	Filename     string   `toml:"filename"`
-	Dependencies []string `toml:"dependencies"`
 }
 
 func (t *TargetConfig) GenerateCMakeLists(repoDir, libName, libVersion string) error {
@@ -136,6 +128,18 @@ func (t *TargetConfig) isValidVersionFormat(version string) bool {
 	pattern := `^(\d+(\.\d+)*)([-+][a-zA-Z0-9._]+)?$`
 	matched, _ := regexp.MatchString(pattern, version)
 	return matched
+}
+
+// ============ cmakeConfig ============ //
+
+type cmakeConfig struct {
+	Namespace string       `toml:"namespace"`
+	Linux     TargetConfig `toml:"linux"`
+	Windows   TargetConfig `toml:"windows"`
+}
+
+func (c *cmakeConfig) GetNamespace() string {
+	return c.Namespace
 }
 
 // AutoDetectConfig scans the package lib directory for library files and returns a
