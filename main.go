@@ -9,9 +9,9 @@ import (
 )
 
 func main() {
-	if err := cmds.Execute(); err != nil {
+	if err := cmds.Register(); err != nil {
 		if !errors.Is(err, logger.ErrSilent) {
-			logger.PrintError(err, "failed to execute command, run 'celer help' for usage information.")
+			logger.PrintError(err, "Failed to execute command, run 'celer help' for usage information.")
 		}
 		os.Exit(1)
 	}

@@ -29,32 +29,37 @@ var rootCmd = &cobra.Command{
 		cmd.Println("└─────────────────────────────────────────────────────────────┘")
 		cmd.Println("Run `celer --help` to see available commands.")
 	},
-	ValidArgsFunction: func(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
-		var commands = []string{"version", "client", "init", "create", "configure", "install", "remove", "integrate", "update", "strip"}
-		var suggestions = []string{}
-
-		for _, c := range commands {
-			if strings.HasPrefix(strings.ToLower(c), strings.ToLower(toComplete)) {
-				suggestions = append(suggestions, c)
-			}
-		}
-
-		// Return filtered commands.
-		if len(suggestions) == 0 {
-			return commands, cobra.ShellCompDirectiveNoFileComp
-		}
-
-		// Return all available commands.
-		return suggestions, cobra.ShellCompDirectiveNoFileComp
-	},
+	ValidArgsFunction: completeCommands,
 	// Hide competion command.
 	CompletionOptions: cobra.CompletionOptions{
 		DisableDefaultCmd: true,
 	},
 }
 
-// Execute register all commands and executes the command.
-func Execute() error {
+// completeCommands builds shell completion from the commands actually registered on cmd.
+func completeCommands(cmd *cobra.Command, _ []string, toComplete string) ([]string, cobra.ShellCompDirective) {
+	var commands []string
+	for _, cmd := range cmd.Commands() {
+		if cmd.IsAvailableCommand() {
+			commands = append(commands, cmd.Name())
+		}
+	}
+
+	var suggestions []string
+	lower := strings.ToLower(toComplete)
+	for _, cmd := range commands {
+		if strings.HasPrefix(strings.ToLower(cmd), lower) {
+			suggestions = append(suggestions, cmd)
+		}
+	}
+	if len(suggestions) == 0 {
+		return commands, cobra.ShellCompDirectiveNoFileComp
+	}
+	return suggestions, cobra.ShellCompDirectiveNoFileComp
+}
+
+// Register register all commands and executes the command.
+func Register() error {
 	// Hold the workspace lock for the process lifetime so a concurrently starting celer process
 	// will not wipe this process's active staging/files dirs.
 	if dirs.HasWorkspace {
