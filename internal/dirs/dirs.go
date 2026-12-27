@@ -135,15 +135,22 @@ func CleanTmp() error {
 	return errors.Join(errs...)
 }
 
-// removeAllWithRetry retries os.RemoveAll a few times because build tools on
+// removeAll and retryDelay are variables so tests can simulate removal
+// failures without waiting on real retries.
+var (
+	removeAll  = os.RemoveAll
+	retryDelay = 200 * time.Millisecond
+)
+
+// removeAllWithRetry retries removeAll a few times because build tools on
 // Windows may release file handles slightly after they exit.
 func removeAllWithRetry(path string) error {
 	var err error
 	for range 3 {
-		if err = os.RemoveAll(path); err == nil {
+		if err = removeAll(path); err == nil {
 			return nil
 		}
-		time.Sleep(200 * time.Millisecond)
+		time.Sleep(retryDelay)
 	}
 	return err
 }
