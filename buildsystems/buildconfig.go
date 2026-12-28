@@ -628,6 +628,10 @@ func (b *BuildConfig) ApplyPatches() error {
 
 	// Copy files under port dir if they are exist.
 	overrideFiles := func(portDir string) error {
+		if !fileio.PathExists(b.PortConfig.SrcDir) {
+			return nil
+		}
+
 		entities, err := os.ReadDir(portDir)
 		if err != nil {
 			return fmt.Errorf("failed to read port dir: %s", portDir)
