@@ -763,7 +763,7 @@ func (b *BuildConfig) Install(url, ref, archive string) error {
 	}
 
 	// Fixup pkg config files to use self-locating ${pcfiledir} prefix.
-	if err := pc.FixupPkgConfigFile(b.PortConfig.PackageDir); err != nil {
+	if err := pc.FixupPkgConfigFile(b.PortConfig.PackageDir, dirs.WorkspaceDir); err != nil {
 		return fmt.Errorf("fixup pkg-config\n %w", err)
 	}
 

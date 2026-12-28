@@ -1414,7 +1414,7 @@ func (p Port) stagingDepsFiles(preparedRecord map[string]bool, stagingRoot strin
 		}
 
 		// Fixup pkg config files to use self-locating ${pcfiledir} prefix.
-		if err := pc.FixupPkgConfigFile(destDir); err != nil {
+		if err := pc.FixupPkgConfigFile(destDir, dirs.WorkspaceDir); err != nil {
 			return fmt.Errorf("failed to fixup pkg-config -> %w", err)
 		}
 
@@ -1457,7 +1457,7 @@ func (p Port) stagingDepsFiles(preparedRecord map[string]bool, stagingRoot strin
 		}
 
 		// Fixup pkg config files to use self-locating ${pcfiledir} prefix.
-		if err := pc.FixupPkgConfigFile(destDir); err != nil {
+		if err := pc.FixupPkgConfigFile(destDir, dirs.WorkspaceDir); err != nil {
 			return fmt.Errorf("failed to fixup pkg-config -> %w", err)
 		}
 

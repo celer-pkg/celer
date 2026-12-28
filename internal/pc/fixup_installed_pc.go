@@ -12,7 +12,7 @@ import (
 
 // FixupPkgConfigFile rewrites .pc files under packageDir to use a
 // self-locating ${pcfiledir} prefix, so the installed tree stays relocatable.
-func FixupPkgConfigFile(packageDir string) error {
+func FixupPkgConfigFile(packageDir, workspaceDir string) error {
 	// No installed tree (e.g. a nobuild port) means nothing to fix up.
 	if !fileio.PathExists(packageDir) {
 		return nil
@@ -33,11 +33,11 @@ func FixupPkgConfigFile(packageDir string) error {
 		if filepath.Base(filepath.Dir(path)) != "pkgconfig" {
 			return nil
 		}
-		return doFixupPkgConfigFile(path)
+		return doFixupPkgConfigFile(path, workspaceDir)
 	})
 }
 
-func doFixupPkgConfigFile(pkgPath string) error {
+func doFixupPkgConfigFile(pkgPath, workspaceDir string) error {
 	// Ensure the file is writable before opening it for RDWR.
 	if err := os.Chmod(pkgPath, os.ModePerm); err != nil {
 		return err
@@ -110,6 +110,7 @@ func doFixupPkgConfigFile(pkgPath string) error {
 		// Some build systems emit `-L/path/to/libfoo.so` when a find_package
 		// hands them full library paths.
 		line = standardizeLibPathFlags(line)
+		line = stripWorkspacePathFlags(line, workspaceDir)
 
 		fmt.Fprintf(&buffer, "%s\n", line)
 	}
@@ -189,4 +190,59 @@ func readLibNameFromPath(field string) string {
 	}
 
 	return ""
+}
+
+// stripWorkspacePathFlags removes linker/include flags that point into the
+// build workspace, such as a dependency .pc's sysroot libdir expanded by
+// pkgconf. Those paths only exist on the build machine; leaving them in an
+// installed .pc breaks relocation.
+func stripWorkspacePathFlags(line, workspaceDir string) string {
+	if workspaceDir == "" || strings.TrimSpace(workspaceDir) == "" {
+		return line
+	}
+
+	workspace := filepath.ToSlash(filepath.Clean(workspaceDir))
+	if !strings.Contains(filepath.ToSlash(line), workspace) {
+		return line
+	}
+
+	fields := strings.Fields(line)
+	kept := make([]string, 0, len(fields))
+	changed := false
+	for _, field := range fields {
+		if isWorkspacePathFlag(field, workspace) {
+			changed = true
+			continue
+		}
+		kept = append(kept, field)
+	}
+	if !changed {
+		return line
+	}
+	return strings.Join(kept, " ")
+}
+
+func isWorkspacePathFlag(field, workspace string) bool {
+	flagPath, ok := pathFromFlag(field)
+	if !ok {
+		return false
+	}
+	flagPath = filepath.ToSlash(filepath.Clean(flagPath))
+	return flagPath == workspace || strings.HasPrefix(flagPath, workspace+"/")
+}
+
+func pathFromFlag(field string) (string, bool) {
+	for _, prefix := range []string{
+		"-Wl,-rpath-link,",
+		"-Wl,-rpath,",
+		"-isystem",
+		"-idirafter",
+		"-L",
+		"-I",
+	} {
+		if path, ok := strings.CutPrefix(field, prefix); ok && filepath.IsAbs(path) {
+			return path, true
+		}
+	}
+	return "", false
 }

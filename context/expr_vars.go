@@ -98,8 +98,6 @@ func (e *ExprVars) Lookup(key string) (string, bool) {
 
 // replaceEnvVars replace env express with env value.
 func (e ExprVars) replaceEnvVars(content string) string {
-	content = strings.ReplaceAll(content, "~", os.Getenv("HOME"))
-
 	reg := regexp.MustCompile(`\$ENV\{([^}]+)\}`)
 	return reg.ReplaceAllStringFunc(content, func(match string) string {
 		varName := reg.FindStringSubmatch(match)[1]

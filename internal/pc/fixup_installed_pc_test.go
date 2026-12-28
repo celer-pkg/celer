@@ -12,7 +12,7 @@ func TestFixupPkgConfigFile_StandardPrefix(t *testing.T) {
 	pcPath := filepath.Join(root, "lib", "pkgconfig", "foo.pc")
 	mustWritePc(t, pcPath, "prefix="+root+"\nlibdir="+root+"/lib\nincludedir="+root+"/include\n")
 
-	if err := FixupPkgConfigFile(root); err != nil {
+	if err := FixupPkgConfigFile(root, ""); err != nil {
 		t.Fatal(err)
 	}
 
@@ -33,7 +33,7 @@ func TestFixupPkgConfigFile_VendorEmbeddedBuildDir(t *testing.T) {
 		"libdir="+buildDir+"/lib\n"+
 		"includedir="+buildDir+"/include\n")
 
-	if err := FixupPkgConfigFile(root); err != nil {
+	if err := FixupPkgConfigFile(root, ""); err != nil {
 		t.Fatal(err)
 	}
 
@@ -59,7 +59,7 @@ func TestFixupPkgConfigFile_NoPrefixLine(t *testing.T) {
 		"Requires: benchmark\n"+
 		"Libs: -L${libdir} -lbenchmark_main\n")
 
-	if err := FixupPkgConfigFile(root); err != nil {
+	if err := FixupPkgConfigFile(root, ""); err != nil {
 		t.Fatal(err)
 	}
 
@@ -82,12 +82,12 @@ func TestFixupPkgConfigFile_NoPrefixLineTwice(t *testing.T) {
 	pcPath := filepath.Join(root, "lib", "pkgconfig", "benchmark_main.pc")
 	mustWritePc(t, pcPath, "libdir="+root+"/lib\n\nName: benchmark\n")
 
-	if err := FixupPkgConfigFile(root); err != nil {
+	if err := FixupPkgConfigFile(root, ""); err != nil {
 		t.Fatal(err)
 	}
 
 	first := mustRead(t, pcPath)
-	if err := FixupPkgConfigFile(root); err != nil {
+	if err := FixupPkgConfigFile(root, ""); err != nil {
 		t.Fatal(err)
 	}
 	if second := mustRead(t, pcPath); second != first {
@@ -109,7 +109,7 @@ func TestFixupPkgConfigFile_StagingLibPathFlags(t *testing.T) {
 		"Libs.private:   -L"+staging+"/lib/libssl.so -L"+staging+"/lib/libcrypto.so\n"+
 		"Cflags: -I${prefix}/include\n")
 
-	if err := FixupPkgConfigFile(root); err != nil {
+	if err := FixupPkgConfigFile(root, ""); err != nil {
 		t.Fatal(err)
 	}
 
@@ -125,6 +125,42 @@ func TestFixupPkgConfigFile_StagingLibPathFlags(t *testing.T) {
 		"Libs: -L${libdir} -levent_openssl\n" +
 		"Libs.private: -lssl -lcrypto\n" +
 		"Cflags: -I${prefix}/include\n"
+	if got != want {
+		t.Fatalf("got:\n%s\nwant:\n%s", got, want)
+	}
+}
+
+func TestFixupPkgConfigFile_WorkspaceSysrootFlags(t *testing.T) {
+	workspace := t.TempDir()
+	root := filepath.Join(workspace, "packages", "ffmpeg")
+	sysroot := filepath.Join(workspace, "downloads", "tools", "aarch64-linux-rootfs-s100")
+	pcPath := filepath.Join(root, "lib", "pkgconfig", "libavdevice.pc")
+	mustWritePc(t, pcPath, ""+
+		"prefix="+root+"\n"+
+		"libdir=${prefix}/lib\n"+
+		"includedir=${prefix}/include\n"+
+		"\n"+
+		"Name: libavdevice\n"+
+		"Libs: -L${libdir} -lavdevice\n"+
+		"Libs.private: -lm -L"+sysroot+"/usr/lib/aarch64-linux-gnu/pkgconfig/../../../lib/aarch64-linux-gnu -lasound -Wl,-rpath-link,"+sysroot+"/usr/lib/aarch64-linux-gnu\n"+
+		"Cflags: -I${includedir} -I"+sysroot+"/usr/include -isystem"+sysroot+"/usr/include/aarch64-linux-gnu -L/usr/lib/aarch64-linux-gnu\n")
+
+	if err := FixupPkgConfigFile(root, workspace); err != nil {
+		t.Fatal(err)
+	}
+
+	got := mustRead(t, pcPath)
+	if strings.Contains(got, workspace) {
+		t.Fatalf("workspace path leaked:\n%s", got)
+	}
+	want := "prefix=${pcfiledir}/../..\n" +
+		"libdir=${prefix}/lib\n" +
+		"includedir=${prefix}/include\n" +
+		"\n" +
+		"Name: libavdevice\n" +
+		"Libs: -L${libdir} -lavdevice\n" +
+		"Libs.private: -lm -lasound\n" +
+		"Cflags: -I${includedir} -L/usr/lib/aarch64-linux-gnu\n"
 	if got != want {
 		t.Fatalf("got:\n%s\nwant:\n%s", got, want)
 	}
@@ -156,7 +192,7 @@ func TestFixupPkgConfigFile_IgnoresNonPkgconfigDir(t *testing.T) {
 	content := "prefix=" + root + "\n"
 	mustWritePc(t, pcPath, content)
 
-	if err := FixupPkgConfigFile(root); err != nil {
+	if err := FixupPkgConfigFile(root, ""); err != nil {
 		t.Fatal(err)
 	}
 
@@ -167,7 +203,7 @@ func TestFixupPkgConfigFile_IgnoresNonPkgconfigDir(t *testing.T) {
 
 func TestFixupPkgConfigFile_NonexistentDir(t *testing.T) {
 	// A nobuild port has no installed tree; fixup must be a no-op, not an error.
-	if err := FixupPkgConfigFile(filepath.Join(t.TempDir(), "does-not-exist")); err != nil {
+	if err := FixupPkgConfigFile(filepath.Join(t.TempDir(), "does-not-exist"), ""); err != nil {
 		t.Fatalf("FixupPkgConfigFile() should skip a nonexistent dir, got: %v", err)
 	}
 }
