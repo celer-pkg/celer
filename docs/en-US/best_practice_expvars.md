@@ -7,7 +7,6 @@
 - `${VAR}`: recommended form.
 - `$VAR`: also supported.
 - `$ENV{NAME}`: read from process environment variables.
-- `~`: expanded to value of `$ENV{HOME}`.
 
 ## Built-in Variables
 
