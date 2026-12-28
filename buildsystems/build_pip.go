@@ -58,6 +58,17 @@ func (p pip) CheckTools() []string {
 }
 
 func (p pip) Configure(options []string) error {
+	toolchain := p.Ctx.Platform().GetToolchain()
+	rootfs := p.Ctx.Platform().GetRootFS()
+
+	// Host-side dev dependencies must not inherit the target toolchain's
+	// CC/CXX/AR... from previously built cross package.
+	if (p.DevDep || p.HostDev) && toolchain.GetName() != "msvc" && toolchain.GetName() != "clang-cl" {
+		toolchain.ClearEnvs()
+	} else {
+		toolchain.SetEnvs(rootfs, p.Name(), p.Envs)
+	}
+
 	return nil
 }
 
