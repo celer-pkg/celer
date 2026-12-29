@@ -430,16 +430,16 @@ func (b *BuildConfig) Clone(repoUrl, repoRef, archiveName string, depth int) (er
 	// - current port is one of third-party ports.
 	// - checksum is not empty.
 	if repoUrl != "" && pkgCache != nil && repoCache != nil {
-		isPrebuilt := b.buildSystem != nil && b.buildSystem.Name() == "prebuilt"
 		cacheKey := b.repoCacheKey(nameVersion)
 		repoInfo := pkgcache.RepoInfo{
 			RepoDir:     b.PortConfig.RepoDir,
 			RepoUrl:     repoUrl,
 			RepoRef:     repoRef,
 			NameVersion: nameVersion,
+			BuildSystem: b.BuildSystem,
 			Checksum:    b.PortConfig.Checksum,
 		}
-		if restored, err := repoCache.Restore(cacheKey, repoInfo, archiveName, isPrebuilt); err != nil {
+		if restored, err := repoCache.Restore(cacheKey, repoInfo, archiveName); err != nil {
 			return fmt.Errorf("failed to restore %s from repo cache -> %w", nameVersion, err)
 		} else if restored {
 			return nil
@@ -542,6 +542,7 @@ func (b *BuildConfig) Clone(repoUrl, repoRef, archiveName string, depth int) (er
 			RepoDir:     b.PortConfig.RepoDir,
 			RepoUrl:     repoUrl,
 			NameVersion: nameVersion,
+			BuildSystem: b.BuildSystem,
 		}
 		if err := repoCache.Store(cacheKey, repoInfo, archiveFile); err != nil {
 			return fmt.Errorf("failed to store repo cache for '%s' -> %w", nameVersion, err)
