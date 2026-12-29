@@ -25,6 +25,7 @@ type Repair struct {
 	folder     string
 	destDir    string
 	sha256     string
+	skipCache  bool
 }
 
 func NewRepair(url, downloads, archive, folder, destDir, sha256 string) *Repair {
@@ -37,6 +38,11 @@ func NewRepair(url, downloads, archive, folder, destDir, sha256 string) *Repair 
 		destDir:    destDir,
 		sha256:     sha256,
 	}
+}
+
+func (r *Repair) SkipCache(skipCache bool) *Repair {
+	r.skipCache = skipCache
+	return r
 }
 
 func (r *Repair) CheckAndRepair(ctx context.Context) error {

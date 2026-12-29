@@ -482,6 +482,9 @@ func (b *BuildConfig) Clone(repoUrl, repoRef, archiveName string, depth int) (er
 			archiveName, ".",
 			b.PortConfig.RepoDir,
 			b.PortConfig.Checksum)
+
+		// Always download prebuilt from source instead of the shared download cache.
+		repair.SkipCache(b.buildSystem != nil && b.buildSystem.Name() == "prebuilt")
 		if err := repair.CheckAndRepair(b.Ctx); err != nil {
 			return err
 		}
