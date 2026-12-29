@@ -56,7 +56,7 @@ func (r RepoConfig) Store(cacheKey string, repoInfo pkgcache.RepoInfo, archiveFi
 	}
 
 	// Only third-party libraries can be cached.
-	if !r.shouldCacheRepo(repoInfo.NameVersion) {
+	if !r.shouldCacheRepo(repoInfo) {
 		return nil
 	}
 
@@ -74,14 +74,14 @@ func (r RepoConfig) Store(cacheKey string, repoInfo pkgcache.RepoInfo, archiveFi
 
 // Restore extracts the cached repo archive to repoDir.
 // The checksum maybe sha256 of a file or git commit hash.
-func (r RepoConfig) Restore(cacheKey string, repoInfo pkgcache.RepoInfo, archiveName string, prebuilt bool) (bool, error) {
+func (r RepoConfig) Restore(cacheKey string, repoInfo pkgcache.RepoInfo, archiveName string) (bool, error) {
 	// skip when offline.
 	if r.ctx.Offline() {
 		return false, nil
 	}
 
 	// Only third-party libraries can be cached.
-	if !r.shouldCacheRepo(repoInfo.NameVersion) {
+	if !r.shouldCacheRepo(repoInfo) {
 		return false, nil
 	}
 
@@ -153,7 +153,7 @@ func (r RepoConfig) Restore(cacheKey string, repoInfo pkgcache.RepoInfo, archive
 			commit, err := git.ResolveRefCommit(repoInfo.RepoDir, repoInfo.RepoRef)
 			if err != nil {
 				_ = os.RemoveAll(repoInfo.RepoDir)
-				return false, fmt.Errorf("invalid cached repo, resolve ref '%s' failed for '%s' -> %w",
+				return false, fmt.Errorf("failed to resolve ref '%s' for '%s' from restored repo -> %w",
 					repoInfo.RepoRef, repoInfo.NameVersion, err)
 			}
 			expectedCommit = commit
@@ -196,7 +196,7 @@ func (r RepoConfig) Restore(cacheKey string, repoInfo pkgcache.RepoInfo, archive
 		// in the Clone archive branch is skipped. Restore must init the git repo itself.
 		// Skip prebuilt: its files are deleted from buildtrees right after being copied to
 		// the package dir, so git init/add is wasted work.
-		if !prebuilt {
+		if repoInfo.BuildSystem != "prebuilt" {
 			if err := git.InitAsLocalRepo(repoInfo.RepoDir, repoInfo.NameVersion); err != nil {
 				return false, fmt.Errorf("failed to init %s for tracing file change -> %w", repoInfo.NameVersion, err)
 			}
@@ -273,9 +273,14 @@ func (r RepoConfig) storeArchiveRepo(repoRef, nameVersion, archivePath string) e
 }
 
 // shouldCacheRepo default we cache all third-party library repos that defined in ports dir.
-func (r RepoConfig) shouldCacheRepo(nameVersion string) bool {
-	parts := strings.Split(nameVersion, "@")
+func (r RepoConfig) shouldCacheRepo(repoInfo pkgcache.RepoInfo) bool {
+	parts := strings.Split(repoInfo.NameVersion, "@")
 	if len(parts) != 2 {
+		return false
+	}
+
+	// Always download prebuilt from source.
+	if repoInfo.BuildSystem == "prebuilt" {
 		return false
 	}
 

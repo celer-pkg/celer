@@ -256,11 +256,12 @@ type RepoInfo struct {
 	RepoUrl     string
 	RepoRef     string
 	NameVersion string
+	BuildSystem string
 	Checksum    string
 }
 
 type RepoCache interface {
-	Restore(cacheKey string, repoInfo RepoInfo, archiveName string, prebuilt bool) (bool, error)
+	Restore(cacheKey string, repoInfo RepoInfo, archiveName string) (bool, error)
 	Store(cacheKey string, repoInfo RepoInfo, archiveFile string) error
 }
 
