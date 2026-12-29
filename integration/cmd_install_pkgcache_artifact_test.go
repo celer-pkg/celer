@@ -182,37 +182,20 @@ func TestInstall_PkgCache_Prebuilt_Success(t *testing.T) {
 		t.Fatal("package cannot found: " + packageDir)
 	}
 
-	// Prebuilt binaries are architecture/toolchain-specific, so they are cached
-	// as a repo archive under pkgcache/repos with a toolchain-prefixed key (not
-	// the bare nameVersion), allowing different toolchains to coexist.
-	toolchain := port.MatchedConfig.Ctx.Platform().GetToolchain()
-	expectedKey := strings.Join([]string{
-		toolchain.GetSystemProcessor(),
-		strings.ToLower(toolchain.GetSystemName()),
-		toolchain.GetName(),
-		toolchain.GetVersion(),
-		strings.ToLower(port.MatchedConfig.Ctx.BuildType()),
-		nameVersion,
-	}, "-")
-
+	// Prebuilt binaries are architecture/toolchain-specific and must always be
+	// downloaded from source, so they should not be cached into pkgcache/repos.
 	repoName, _, _ := strings.Cut(nameVersion, "@")
 	repoCacheDir := filepath.Join(dirs.TestPkgCacheDir, "repos", repoName)
-	entries, err := os.ReadDir(repoCacheDir)
-	check(t, err)
-
-	var found bool
-	for _, entry := range entries {
-		if strings.HasPrefix(entry.Name(), expectedKey) {
-			found = true
-			break
+	if entries, err := os.ReadDir(repoCacheDir); err == nil {
+		if len(entries) > 0 {
+			t.Fatalf("prebuilt repo should not be cached, got entries: %v", entries)
 		}
-	}
-	if !found {
-		t.Fatalf("prebuilt repo should be cached with toolchain-prefixed key %q, got entries: %v", expectedKey, entries)
+	} else if !os.IsNotExist(err) {
+		t.Fatal(err)
 	}
 
 	// Totally remove port and source, then reinstall: the prebuilt repo should
-	// be restored from the repo cache. Prebuilt sources are not auto-deleted.
+	// be downloaded from source again. Prebuilt sources are not auto-deleted.
 	var removeOptions = configs.RemoveOptions{
 		Purge:      true,
 		Recursive:  true,
@@ -221,8 +204,17 @@ func TestInstall_PkgCache_Prebuilt_Success(t *testing.T) {
 	check(t, port.Remove(removeOptions))
 	check(t, os.RemoveAll(port.MatchedConfig.PortConfig.RepoDir))
 
-	_, err = port.Install(options)
+	_, err := port.Install(options)
 	check(t, err)
+
+	// Still not cached after reinstall.
+	if entries, err := os.ReadDir(repoCacheDir); err == nil {
+		if len(entries) > 0 {
+			t.Fatalf("prebuilt repo should not be cached after reinstall, got entries: %v", entries)
+		}
+	} else if !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
 
 	// Clean up.
 	check(t, port.Remove(removeOptions))
