@@ -142,17 +142,16 @@ func (t *TargetConfig) isValidVersionFormat(version string) bool {
 // single-target config with filenames auto-detected. Returns nil if none found.
 func AutoDetectConfig(packageDir string) *TargetConfig {
 	var filenames []string
-	dir := filepath.Join(packageDir, "lib")
-	entries, err := os.ReadDir(dir)
+	entries, err := os.ReadDir(filepath.Join(packageDir, "lib"))
 	if err != nil {
 		return nil
 	}
-	for _, e := range entries {
-		if e.IsDir() {
+	for _, entity := range entries {
+		if entity.IsDir() {
 			continue
 		}
 
-		name := e.Name()
+		name := entity.Name()
 		if strings.HasSuffix(name, ".a") || strings.HasSuffix(name, ".lib") ||
 			strings.HasSuffix(name, ".so") || strings.Contains(name, ".so.") ||
 			strings.HasSuffix(name, ".dylib") {
