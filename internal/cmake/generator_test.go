@@ -3,6 +3,7 @@ package cmake
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -27,7 +28,27 @@ func writeFile(t *testing.T, path, content string) {
 	}
 }
 
-// ── AutoDetectConfig ────────────────────────────────────────────────
+// ========== Helpers ==========
+
+func assertFileExists(t *testing.T, path string) {
+	t.Helper()
+	if info, err := os.Stat(path); err != nil {
+		t.Fatalf("file %s should exist: %v", path, err)
+	} else if info.IsDir() {
+		t.Fatalf("%s is a directory, expected a file", path)
+	}
+}
+
+func readFile(t *testing.T, path string) string {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
+}
+
+// ========== AutoDetectConfig ==========
 
 func TestAutoDetectConfig(t *testing.T) {
 	dir := tempDir(t)
@@ -38,21 +59,28 @@ func TestAutoDetectConfig(t *testing.T) {
 	writeFile(t, filepath.Join(libDir, "libfoo.so"), "")
 	writeFile(t, filepath.Join(libDir, "libfoo.so.1"), "")
 	writeFile(t, filepath.Join(libDir, "libfoo.so.1.0.0"), "")
+	writeFile(t, filepath.Join(libDir, "libfoo.lib"), "")
+	writeFile(t, filepath.Join(libDir, "libfoo.dylib"), "")
+
+	// Non-library files and subdirectories must be ignored.
+	writeFile(t, filepath.Join(libDir, "foo.dll"), "")
+	writeFile(t, filepath.Join(libDir, "nested", "ignored.txt"), "")
 
 	cfg := AutoDetectConfig(dir)
 	if cfg == nil {
 		t.Fatal("expected non-nil config")
 	}
 
-	if len(cfg.Filenames) != 4 {
-		t.Fatalf("expected 4 filenames, got %d: %v", len(cfg.Filenames), cfg.Filenames)
+	want := []string{
+		"libfoo.a",
+		"libfoo.dylib",
+		"libfoo.lib",
+		"libfoo.so",
+		"libfoo.so.1",
+		"libfoo.so.1.0.0",
 	}
-
-	// Check that only lib/ files are picked up (not bin/).
-	for _, f := range cfg.Filenames {
-		if strings.HasSuffix(f, ".dll") {
-			t.Fatalf("should not include .dll files: %s", f)
-		}
+	if !slices.Equal(cfg.Filenames, want) {
+		t.Fatalf("AutoDetectConfig().Filenames = %v, want %v", cfg.Filenames, want)
 	}
 }
 
@@ -83,7 +111,7 @@ func TestAutoDetectConfig_OnlyBinIgnored(t *testing.T) {
 	}
 }
 
-// ── GenerateCMakeLists: single target, auto-detect ──────────────────
+// ========== GenerateCMakeLists: single target, auto-detect ==========
 
 func TestGenerateCMakeLists_Single_AutoDetect(t *testing.T) {
 	dir := tempDir(t)
@@ -115,7 +143,7 @@ func TestGenerateCMakeLists_Single_AutoDetect(t *testing.T) {
 	}
 }
 
-// ── GenerateCMakeLists: single target, explicit filenames ──────────
+// ========== GenerateCMakeLists: single target, explicit filenames ==========
 
 func TestGenerateCMakeLists_Single_ExplicitFilenames(t *testing.T) {
 	dir := tempDir(t)
@@ -137,18 +165,18 @@ func TestGenerateCMakeLists_Single_ExplicitFilenames(t *testing.T) {
 func TestGenerateCMakeLists_Single_Filename(t *testing.T) {
 	dir := tempDir(t)
 
-	cfg := &TargetConfig{Filename: "libsingle.a"} // legacy single field
-	if err := cfg.GenerateCMakeLists(dir, "single", "0.5"); err != nil {
+	cfg := &TargetConfig{Filename: "libfoo.a"} // legacy single field
+	if err := cfg.GenerateCMakeLists(dir, "foo", "0.5"); err != nil {
 		t.Fatal(err)
 	}
 
 	content := readFile(t, filepath.Join(dir, "CMakeLists.txt"))
-	if !strings.Contains(content, "libsingle.a") {
+	if !strings.Contains(content, "libfoo.a") {
 		t.Fatalf("CMakeLists.txt should contain filename, got:\n%s", content)
 	}
 }
 
-// ── GenerateCMakeLists: components ──────────────────────────────────
+// ========== GenerateCMakeLists: components ==========
 
 func TestGenerateCMakeLists_Components(t *testing.T) {
 	dir := tempDir(t)
@@ -173,7 +201,7 @@ func TestGenerateCMakeLists_Components(t *testing.T) {
 	}
 }
 
-// ── ReadCMakeConfig ─────────────────────────────────────────────────
+// ========== ReadCMakeConfig ==========
 
 func TestReadCMakeConfig_Linux(t *testing.T) {
 	dir := tempDir(t)
@@ -222,22 +250,169 @@ filename = "test.lib"
 	}
 }
 
-// ── Helpers ─────────────────────────────────────────────────────────
+func TestGenerateCMakeLists_UsesConfigNamespace(t *testing.T) {
+	dir := tempDir(t)
+	configPath := filepath.Join(dir, "cmake_config.toml")
+	writeFile(t, configPath, `
+namespace = "testns"
 
-func assertFileExists(t *testing.T, path string) {
-	t.Helper()
-	if info, err := os.Stat(path); err != nil {
-		t.Fatalf("file %s should exist: %v", path, err)
-	} else if info.IsDir() {
-		t.Fatalf("%s is a directory, expected a file", path)
-	}
-}
+[linux]
+filename = "libfoo.a"
+`)
 
-func readFile(t *testing.T, path string) string {
-	t.Helper()
-	data, err := os.ReadFile(path)
+	cfg, err := ReadCMakeConfig(configPath, "linux")
 	if err != nil {
 		t.Fatal(err)
 	}
-	return string(data)
+	if err := cfg.GenerateCMakeLists(dir, "foo", "1.0.0"); err != nil {
+		t.Fatal(err)
+	}
+
+	content := readFile(t, filepath.Join(dir, "CMakeLists.txt"))
+	if !strings.Contains(content, "add_library(testns::${PROJECT_NAME} ALIAS ${PROJECT_NAME})") {
+		t.Fatalf("CMakeLists.txt should use configured namespace, got:\n%s", content)
+	}
+}
+
+func TestGenerateCMakeLists_InvalidVersionDefaults(t *testing.T) {
+	tests := []struct {
+		name    string
+		version string
+	}{
+		{"empty", ""},
+		{"invalid", "not-a-version"},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			dir := tempDir(t)
+			cfg := &TargetConfig{Filename: "libfoo.a"}
+			if err := cfg.GenerateCMakeLists(dir, "foo", test.version); err != nil {
+				t.Fatal(err)
+			}
+
+			content := readFile(t, filepath.Join(dir, "CMakeLists.txt"))
+			if !strings.Contains(content, "project(foo VERSION 0.0.1 LANGUAGES C CXX)") {
+				t.Fatalf("CMakeLists.txt should default to version 0.0.1, got:\n%s", content)
+			}
+		})
+	}
+}
+
+func TestGenerateCMakeLists_Errors(t *testing.T) {
+	cfg := &TargetConfig{Filename: "libfoo.a"}
+
+	t.Run("mkdir", func(t *testing.T) {
+		repo := filepath.Join(t.TempDir(), "not-a-dir")
+		writeFile(t, repo, "")
+		if err := cfg.GenerateCMakeLists(repo, "foo", "1.0.0"); err == nil {
+			t.Fatal("GenerateCMakeLists() err=nil, want mkdir error")
+		}
+	})
+
+	t.Run("write Config.cmake.in", func(t *testing.T) {
+		repo := t.TempDir()
+		if err := os.MkdirAll(filepath.Join(repo, "cmake", "Config.cmake.in"), os.ModePerm); err != nil {
+			t.Fatal(err)
+		}
+		if err := cfg.GenerateCMakeLists(repo, "foo", "1.0.0"); err == nil {
+			t.Fatal("GenerateCMakeLists() err=nil, want Config.cmake.in write error")
+		}
+	})
+
+	t.Run("write CMakeLists.txt", func(t *testing.T) {
+		repo := t.TempDir()
+		if err := os.MkdirAll(filepath.Join(repo, "CMakeLists.txt"), os.ModePerm); err != nil {
+			t.Fatal(err)
+		}
+		if err := cfg.GenerateCMakeLists(repo, "foo", "1.0.0"); err == nil {
+			t.Fatal("GenerateCMakeLists() err=nil, want CMakeLists.txt write error")
+		}
+	})
+}
+
+func TestIsValidVersionFormat(t *testing.T) {
+	cfg := &TargetConfig{}
+	tests := []struct {
+		version string
+		want    bool
+	}{
+		{"1", true},
+		{"1.2", true},
+		{"1.2.3", true},
+		{"1.2.3.4", true},
+		{"1.0.0-alpha1", true},
+		{"2.0+beta", true},
+		{"1.2.3-rc.1", true},
+		{"", false},
+		{"abc", false},
+		{"v1.0", false},
+		{"1.", false},
+		{".1", false},
+		{"1.0-", false},
+		{"1.2.3_beta", false},
+	}
+
+	for _, tt := range tests {
+		if got := cfg.isValidVersionFormat(tt.version); got != tt.want {
+			t.Errorf("isValidVersionFormat(%q) = %v, want %v", tt.version, got, tt.want)
+		}
+	}
+}
+
+func TestReadCMakeConfig_Errors(t *testing.T) {
+	t.Run("missing file", func(t *testing.T) {
+		_, err := ReadCMakeConfig(filepath.Join(t.TempDir(), "missing.toml"), "linux")
+		if err == nil {
+			t.Fatal("ReadCMakeConfig() err=nil, want file open error")
+		}
+	})
+
+	t.Run("invalid toml", func(t *testing.T) {
+		path := filepath.Join(t.TempDir(), "cmake_config.toml")
+		writeFile(t, path, "invalid = [")
+		_, err := ReadCMakeConfig(path, "linux")
+		if err == nil {
+			t.Fatal("ReadCMakeConfig() err=nil, want toml unmarshal error")
+		}
+	})
+
+	t.Run("unknown system", func(t *testing.T) {
+		path := filepath.Join(t.TempDir(), "cmake_config.toml")
+		writeFile(t, path, `
+[linux]
+filename = "libfoo.a"
+`)
+		_, err := ReadCMakeConfig(path, "darwin")
+		if err == nil || !strings.Contains(err.Error(), "unknown config refer: darwin") {
+			t.Fatalf("ReadCMakeConfig() err=%v, want unknown system error", err)
+		}
+	})
+}
+
+func TestReadCMakeConfig_Components(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "cmake_config.toml")
+	writeFile(t, path, `
+namespace = "testns"
+
+[linux]
+[[linux.components]]
+component = "core"
+filename = "libcore.a"
+dependencies = ["dep1", "dep2"]
+`)
+
+	cfg, err := ReadCMakeConfig(path, "linux")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cfg.Components) != 1 {
+		t.Fatalf("len(Components) = %d, want 1", len(cfg.Components))
+	}
+
+	got := cfg.Components[0]
+	if got.Component != "core" || got.Filename != "libcore.a" ||
+		!slices.Equal(got.Dependencies, []string{"dep1", "dep2"}) {
+		t.Fatalf("Components[0] = %+v", got)
+	}
 }
