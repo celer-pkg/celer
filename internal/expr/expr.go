@@ -7,15 +7,17 @@ import (
 	"strings"
 )
 
-func FormatSize(byteSize int64) string {
-	const (
-		KB = 1024
-		MB = KB * 1024
-		GB = MB * 1024
-	)
+const (
+	KB = 1024
+	MB = KB * 1024
+	GB = MB * 1024
+)
 
-	var size float64
-	var unit string
+func FormatSize(byteSize int64) string {
+	var (
+		size float64
+		unit string
+	)
 
 	switch {
 	case byteSize < KB:
