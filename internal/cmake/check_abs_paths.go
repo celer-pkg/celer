@@ -18,7 +18,7 @@ func CheckCMakeAbsPaths(packageDir, workspaceDir string) error {
 		return nil
 	}
 
-	var violations []string
+	var absPaths []string
 
 	err := filepath.WalkDir(packageDir, func(path string, d os.DirEntry, walkErr error) error {
 		if walkErr != nil {
@@ -46,7 +46,7 @@ func CheckCMakeAbsPaths(packageDir, workspaceDir string) error {
 				continue
 			}
 			relPath, _ := filepath.Rel(packageDir, path)
-			violations = append(violations, fmt.Sprintf("%s: line %d: %s", relPath, lineNum+1, trimmed))
+			absPaths = append(absPaths, fmt.Sprintf("%s: line %d: %s", relPath, lineNum+1, trimmed))
 		}
 		return nil
 	})
@@ -54,13 +54,13 @@ func CheckCMakeAbsPaths(packageDir, workspaceDir string) error {
 		return err
 	}
 
-	if len(violations) > 0 {
+	if len(absPaths) > 0 {
 		var builder strings.Builder
-		for index, v := range violations {
+		for index, absPath := range absPaths {
 			if index == 0 {
-				fmt.Fprintf(&builder, "%s", v)
+				fmt.Fprintf(&builder, "%s", absPath)
 			} else {
-				fmt.Fprintf(&builder, " -> %s", v)
+				fmt.Fprintf(&builder, " -> %s", absPath)
 			}
 		}
 		builder.WriteString("\n\n  This usually means a CMakeLists.txt didn't use find_package and target_link_libraries the imported targets. " +
