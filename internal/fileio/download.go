@@ -159,6 +159,9 @@ func (d downloader) startOnce(ctx context.Context, httpClient *http.Client, user
 	if d.archive != "" {
 		targetName = d.archive
 	}
+	if !filepath.IsLocal(targetName) {
+		return "", false, fmt.Errorf("invalid file name %q", targetName)
+	}
 
 	// Download into a task-owned tmp dir so concurrent downloads never clash.
 	var downloadTmpDir string

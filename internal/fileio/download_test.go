@@ -389,6 +389,18 @@ func TestDownloadErrors(t *testing.T) {
 		}
 	})
 
+	t.Run("invalid file name", func(t *testing.T) {
+		server := fileServer(t, "ok")
+		downloader := newTestDownloader(t, server.URL+"/file.txt")
+		downloader.archive = ".."
+		downloader.SetMaxRetries(1)
+
+		_, err := downloader.Start(http.DefaultClient)
+		if err == nil || !strings.Contains(err.Error(), "invalid file name") {
+			t.Fatalf("Start() error = %v, want invalid file name error", err)
+		}
+	})
+
 	t.Run("tmp dir", func(t *testing.T) {
 		server := fileServer(t, "ok")
 

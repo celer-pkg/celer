@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"path"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -204,6 +205,9 @@ func sanitizeFileName(name string) string {
 	}
 
 	if strings.ContainsAny(name, `<>:"|?*`) || strings.ContainsAny(name, "\x00\r\n") {
+		return ""
+	}
+	if !filepath.IsLocal(name) {
 		return ""
 	}
 
