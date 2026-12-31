@@ -3,6 +3,7 @@ package fileio
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -191,12 +192,14 @@ func TestFlattenNestedDir(t *testing.T) {
 		}
 
 		// The wrapper's inode takes dir's place, so its mode travels with it.
-		info, err := os.Stat(dir)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if info.Mode().Perm() != 0o700 {
-			t.Fatalf("mode = %o, want 700", info.Mode().Perm())
+		if runtime.GOOS != "windows" {
+			info, err := os.Stat(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if info.Mode().Perm() != 0o700 {
+				t.Fatalf("mode = %o, want 700", info.Mode().Perm())
+			}
 		}
 	})
 
@@ -252,12 +255,14 @@ func TestMoveFile(t *testing.T) {
 		if _, err := os.Lstat(src); !os.IsNotExist(err) {
 			t.Fatalf("src should be removed, got err = %v", err)
 		}
-		info, err := os.Stat(dst)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if info.Mode().Perm() != 0o755 {
-			t.Fatalf("mode = %o, want 755", info.Mode().Perm())
+		if runtime.GOOS != "windows" {
+			info, err := os.Stat(dst)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if info.Mode().Perm() != 0o755 {
+				t.Fatalf("mode = %o, want 755", info.Mode().Perm())
+			}
 		}
 	})
 
@@ -364,12 +369,14 @@ func TestCopyFile(t *testing.T) {
 		}
 
 		assertFileContent(t, dst, "hello")
-		info, err := os.Stat(dst)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if info.Mode().Perm() != 0o755 {
-			t.Fatalf("mode = %o, want 755", info.Mode().Perm())
+		if runtime.GOOS != "windows" {
+			info, err := os.Stat(dst)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if info.Mode().Perm() != 0o755 {
+				t.Fatalf("mode = %o, want 755", info.Mode().Perm())
+			}
 		}
 	})
 }

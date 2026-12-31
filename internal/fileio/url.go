@@ -3,11 +3,12 @@ package fileio
 import (
 	"crypto/tls"
 	"fmt"
+	"mime"
 	"net"
 	"net/http"
 	"net/url"
 	"path"
-	"regexp"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -173,38 +174,42 @@ func getFileNameFromURL(httpUrl string) string {
 	if err != nil {
 		return ""
 	}
-
-	fileName := path.Base(parsedURL.Path)
-	if fileName == "" || fileName == "." || fileName == "/" {
-		return ""
-	}
-
-	if index := strings.Index(fileName, "?"); index != -1 {
-		fileName = fileName[:index]
-	}
-
-	return fileName
+	return sanitizeFileName(parsedURL.Path)
 }
 
 func getFileNameFromResponse(resp *http.Response) string {
-	contentDisposition := resp.Header.Get("Content-Disposition")
-	if contentDisposition == "" {
+	return sanitizeFileName(fileNameFromContentDisposition(resp.Header.Get("Content-Disposition")))
+}
+
+func fileNameFromContentDisposition(header string) string {
+	if header == "" {
+		return ""
+	}
+	_, params, err := mime.ParseMediaType(header)
+	if err != nil {
+		return ""
+	}
+	return params["filename"]
+}
+
+func sanitizeFileName(name string) string {
+	name = strings.TrimSpace(name)
+	if name == "" {
 		return ""
 	}
 
-	patterns := []string{
-		`filename\*=UTF-8''([^;]+)`,
-		`filename="([^"]+)"`,
-		`filename=([^;]+)`,
+	name = strings.ReplaceAll(name, "\\", "/")
+	name = path.Base(name)
+	if name == "" || name == "." || name == ".." || name == "/" {
+		return ""
 	}
 
-	for _, pattern := range patterns {
-		rex := regexp.MustCompile(pattern)
-		matches := rex.FindStringSubmatch(contentDisposition)
-		if len(matches) > 1 {
-			return strings.TrimSpace(matches[1])
-		}
+	if strings.ContainsAny(name, `<>:"|?*`) || strings.ContainsAny(name, "\x00\r\n") {
+		return ""
+	}
+	if !filepath.IsLocal(name) {
+		return ""
 	}
 
-	return ""
+	return name
 }

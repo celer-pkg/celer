@@ -1,15 +1,13 @@
 package fileio
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
-	"net/url"
 	"os"
-	"path"
 	"path/filepath"
-	"regexp"
 	"time"
 
 	"github.com/celer-pkg/celer/internal/dirs"
@@ -26,8 +24,8 @@ type httpStatusError struct {
 	status string
 }
 
-func (e httpStatusError) Error() string {
-	return fmt.Sprintf("unexpected status: %s", e.status)
+func (h httpStatusError) Error() string {
+	return fmt.Sprintf("unexpected status: %s", h.status)
 }
 
 type downloader struct {
@@ -36,6 +34,7 @@ type downloader struct {
 	archive    string
 	tmpDir     string
 	maxRetries int
+	timeout    time.Duration
 	headers    map[string]string
 }
 
@@ -48,12 +47,23 @@ func NewDownloader(url, downloads string) *downloader {
 }
 
 func (d *downloader) SetArchive(archive string) *downloader {
-	d.archive = archive
+	d.archive = sanitizeFileName(archive)
 	return d
 }
 
 func (d *downloader) SetMaxRetries(maxRetries int) *downloader {
+	if maxRetries < 1 {
+		maxRetries = 1
+	}
 	d.maxRetries = maxRetries
+	return d
+}
+
+func (d *downloader) SetTimeout(timeout time.Duration) *downloader {
+	if timeout < 0 {
+		timeout = 0
+	}
+	d.timeout = timeout
 	return d
 }
 
@@ -62,7 +72,6 @@ func (d *downloader) SetTmpDir(tmpDir string) *downloader {
 	return d
 }
 
-// AppendHeader adds a custom header to the download request.
 func (d *downloader) AppendHeader(key, value string) {
 	if d.headers == nil {
 		d.headers = make(map[string]string)
@@ -70,137 +79,156 @@ func (d *downloader) AppendHeader(key, value string) {
 	d.headers[key] = value
 }
 
+// Start downloads the file and retries transient failures until the timeout
+// expires or maxRetries attempts have been made.
 func (d downloader) Start(httpClient *http.Client) (downloaded string, err error) {
-	var lastErr error
-	for attempt := 1; attempt <= d.maxRetries; attempt++ {
-		downloaded, err = d.startOnce(httpClient, defaultUserAgent)
+	if httpClient == nil {
+		httpClient = http.DefaultClient
+	}
+
+	var (
+		lastErr   error
+		retryable bool
+	)
+	ctx := context.Background()
+
+	if d.timeout > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, d.timeout)
+		defer cancel()
+	}
+
+	attempt := 1
+	for ; attempt <= d.maxRetries; attempt++ {
+		downloaded, retryable, err = d.startOnce(ctx, httpClient, defaultUserAgent)
 
 		// Some hosts reject unknown clients with 403. A real browser UA usually
 		// passes, so give it one try before counting this attempt as failed.
 		var statusErr *httpStatusError
 		if errors.As(err, &statusErr) && statusErr.code == http.StatusForbidden {
 			logger.PrintWarning("Download rejected with 403, retrying with a browser User-Agent.")
-			downloaded, err = d.startOnce(httpClient, fallbackUserAgent)
+			downloaded, retryable, err = d.startOnce(ctx, httpClient, fallbackUserAgent)
+		}
+		if err != nil {
+			lastErr = err
+			logger.Printf(logger.Warning, "Download failed (attempt %d/%d): %v\n", attempt, d.maxRetries, err)
+			if !retryable || attempt == d.maxRetries {
+				break
+			}
+			if waitErr := waitForRetry(ctx, retryDelay(attempt)); waitErr != nil {
+				lastErr = waitErr
+				break
+			}
+			continue
 		}
 
-		if err == nil {
-			return downloaded, nil
-		}
-
-		lastErr = err
-		logger.Printf(logger.Warning, "Download failed (attempt %d/%d): %v\n", attempt, d.maxRetries, err)
-		if attempt < d.maxRetries {
-			time.Sleep(time.Duration(attempt) * time.Second) // Exponential backoff.
-		}
+		return downloaded, nil
 	}
-	return "", fmt.Errorf("download failed after %d attempts -> %w", d.maxRetries, lastErr)
+
+	return "", fmt.Errorf("download failed after %d attempts -> %w", attempt, lastErr)
 }
 
-func (d downloader) startOnce(httpClient *http.Client, userAgent string) (downloaded string, err error) {
-	req, err := http.NewRequest("GET", d.url, nil)
+func (d downloader) startOnce(ctx context.Context, httpClient *http.Client, userAgent string) (downloaded string, retryable bool, err error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, d.url, nil)
 	if err != nil {
-		return "", fmt.Errorf("create request -> %w", err)
+		return "", false, fmt.Errorf("create request -> %w", err)
 	}
 
 	req.Header.Set("User-Agent", userAgent)
-	req.Header.Set("Accept", "*/*")
-	req.Header.Set("Connection", "keep-alive")
 	for k, v := range d.headers {
 		req.Header.Set(k, v)
 	}
 
-	// Do http request.
 	resp, err := httpClient.Do(req)
 	if err != nil {
-		return "", err
+		return "", true, err
 	}
 	defer resp.Body.Close()
 
-	// Check if url valid.
 	if resp.StatusCode != http.StatusOK {
-		return "", &httpStatusError{code: resp.StatusCode, status: resp.Status}
+		code := resp.StatusCode
+		retryable = code == http.StatusRequestTimeout || code == http.StatusTooManyRequests || code >= 500
+		return "", retryable, &httpStatusError{code: code, status: resp.Status}
 	}
 
-	// Get file name.
-	fileName, err := d.getFileName(d.url)
+	fileName, err := resolveFileName(resp)
 	if err != nil {
-		return "", err
+		return "", false, err
+	}
+	targetName := fileName
+	if d.archive != "" {
+		targetName = d.archive
+	}
+	if !filepath.IsLocal(targetName) {
+		return "", false, fmt.Errorf("invalid file name %q", targetName)
 	}
 
 	// Download into a task-owned tmp dir so concurrent downloads never clash.
 	var downloadTmpDir string
 	if d.tmpDir != "" {
+		if err := os.MkdirAll(d.tmpDir, os.ModePerm); err != nil {
+			return "", false, fmt.Errorf("cannot create download tmp dir -> %w", err)
+		}
 		downloadTmpDir, err = os.MkdirTemp(d.tmpDir, "")
 	} else {
 		downloadTmpDir, err = dirs.NewTmpFilesDir()
 	}
 	if err != nil {
-		return "", fmt.Errorf("cannot create download tmp dir -> %w", err)
+		return "", false, fmt.Errorf("cannot create download tmp dir -> %w", err)
 	}
 	defer os.RemoveAll(downloadTmpDir)
 
-	tmpFile := filepath.Join(downloadTmpDir, fileName)
+	tmpFile := filepath.Join(downloadTmpDir, targetName)
 	file, err := os.Create(tmpFile)
 	if err != nil {
-		return "", err
+		return "", false, fmt.Errorf("create temp file -> %w", err)
 	}
 
 	// Copy to local file with progress.
-	progress := logger.NewProgressBar(logger.OpDownload, d.archive, resp.ContentLength)
+	progress := logger.NewProgressBar(logger.OpDownload, targetName, resp.ContentLength)
 	if _, err := io.Copy(io.MultiWriter(file, progress), resp.Body); err != nil {
 		file.Close()
-		return "", err
+		return "", true, fmt.Errorf("copy body -> %w", err)
 	}
-
-	// Close file before moving it.
 	if err := file.Close(); err != nil {
-		return "", err
+		return "", false, fmt.Errorf("close temp file -> %w", err)
 	}
 
-	// Move temp file to downloaded directory.
-	downloaded = filepath.Join(d.downloads, fileName)
-	if err := os.MkdirAll(filepath.Dir(downloaded), os.ModePerm); err != nil {
-		return "", err
+	// Move to workspace/downloads.
+	downloaded = filepath.Join(d.downloads, targetName)
+	if err := MoveFile(tmpFile, downloaded); err != nil {
+		return "", false, fmt.Errorf("move downloaded file -> %w", err)
 	}
-	if err := os.Rename(tmpFile, downloaded); err != nil {
-		return "", err
-	}
-
-	// Rename downloaded file if specified and not same as downloaded file.
-	if d.archive != "" && d.archive != fileName {
-		renamedFile := filepath.Join(d.downloads, d.archive)
-		if err := os.Rename(downloaded, renamedFile); err != nil {
-			return "", err
-		}
-		downloaded = renamedFile
-	}
-
-	return downloaded, nil
+	return downloaded, false, nil
 }
 
-func (d downloader) getFileName(downloadURL string) (string, error) {
-	// Read file name from URL.
-	u, err := url.Parse(downloadURL)
-	if err != nil {
-		return "", err
-	}
-	filename := path.Base(u.Path)
-	if filename != "." && filename != "/" {
-		return filename, nil
+func resolveFileName(resp *http.Response) (string, error) {
+	if name := getFileNameFromResponse(resp); name != "" {
+		return name, nil
 	}
 
-	// Read file name from http header.
-	resp, err := http.Head(downloadURL)
-	if err != nil {
-		return "", err
+	if resp.Request != nil && resp.Request.URL != nil {
+		if name := sanitizeFileName(resp.Request.URL.Path); name != "" {
+			return name, nil
+		}
 	}
-	defer resp.Body.Close()
+	return "", fmt.Errorf("cannot determine file name from URL or Content-Disposition")
+}
 
-	re := regexp.MustCompile(`filename=["]?([^"]+)["]?`)
-	header := resp.Header.Get("Content-Disposition")
-	match := re.FindStringSubmatch(header)
-	if len(match) > 1 {
-		return match[1], nil
+func retryDelay(attempt int) time.Duration {
+	if attempt > 6 {
+		attempt = 6
 	}
-	return "", nil
+	return time.Duration(1<<(attempt-1)) * time.Second
+}
+
+func waitForRetry(ctx context.Context, delay time.Duration) error {
+	timer := time.NewTimer(delay)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-timer.C:
+		return nil
+	}
 }
